@@ -1,2 +1,4 @@
 -keep class com.wireguard.** { *; }
 -keep class de.blinkt.openvpn.api.** { *; }
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**
