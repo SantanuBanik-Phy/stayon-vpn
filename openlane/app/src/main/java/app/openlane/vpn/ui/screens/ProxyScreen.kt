@@ -40,6 +40,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -87,6 +92,11 @@ fun ProxyScreen(onBack: () -> Unit) {
     var showPass by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ProxyCheck.Result?>(null) }
+    val hostFocus = remember { FocusRequester() }
+    var focusAsk by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusAsk) {
+        if (focusAsk > 0) { delay(350); runCatching { hostFocus.requestFocus() } }
+    }
 
     fun looksLikeLink(text: String) = "://" in text || '@' in text || text.count { it == ':' } >= 3
 
@@ -141,6 +151,7 @@ fun ProxyScreen(onBack: () -> Unit) {
                     selected = type == t,
                     onClick = {
                         type = t; result = null
+                        if (t != ProxyType.OFF && host.isEmpty()) focusAsk++
                         if (t == ProxyType.OFF && saved.enabled) {
                             Settings.setProxy(saved.copy(type = ProxyType.OFF))
                             Toast.makeText(ctx, "Proxy turned off", Toast.LENGTH_SHORT).show()
@@ -164,7 +175,7 @@ fun ProxyScreen(onBack: () -> Unit) {
                             singleLine = true,
                             trailingIcon = {
                                 if (host.isNotEmpty()) {
-                                    IconButton(onClick = { host = ""; port = ""; user = ""; pass = ""; result = null }) {
+                                    IconButton(onClick = { host = ""; port = ""; user = ""; pass = ""; result = null; focusAsk++ }) {
                                         Icon(Icons.Rounded.Clear, "Clear address")
                                     }
                                 } else {
@@ -175,7 +186,7 @@ fun ProxyScreen(onBack: () -> Unit) {
                                 }
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                            modifier = Modifier.fillMaxWidth().testTag("proxy_host"),
+                            modifier = Modifier.fillMaxWidth().focusRequester(hostFocus).testTag("proxy_host"),
                         )
                         OutlinedTextField(
                             value = port,

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,11 @@ import app.openlane.vpn.ui.screens.ServersScreen
 import app.openlane.vpn.ui.screens.SettingsScreen
 import app.openlane.vpn.ui.screens.ToolsScreen
 
+/** Screen requests from outside Compose (launcher shortcuts, notifications, tests). */
+object Nav {
+    val open = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+}
+
 private val TABS = listOf(
     NavItem("home", "VPN", Icons.Rounded.Shield),
     NavItem("servers", "Locations", Icons.Rounded.Public),
@@ -49,6 +55,15 @@ fun AppRoot(onConnect: (Target) -> Unit) {
 
     BackHandler(enabled = sub != null || tab != "home") {
         if (sub != null) sub = null else tab = "home"
+    }
+
+    val openRequest by Nav.open.collectAsState()
+    LaunchedEffect(openRequest) {
+        when (val r = openRequest) {
+            "home", "servers", "tools", "settings" -> { tab = r; sub = null }
+            "proxy", "log", "apps" -> sub = r
+        }
+        Nav.open.value = null
     }
 
     val connectAndShow: (Target) -> Unit = { t ->

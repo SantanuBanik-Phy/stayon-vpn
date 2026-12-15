@@ -80,6 +80,8 @@ import app.openlane.vpn.data.Target
 import app.openlane.vpn.ui.AppCard
 import app.openlane.vpn.ui.glass
 import app.openlane.vpn.ui.ThemeGallery
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import app.openlane.vpn.ui.theme.LocalPalette
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -237,6 +239,7 @@ private fun Header() {
 @Composable
 private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
     val pal = LocalPalette.current
+    val haptic = LocalHapticFeedback.current
     val target = when (st.phase) {
         Phase.CONNECTED -> pal.accent
         Phase.CONNECTING, Phase.RECONNECTING -> Amber
@@ -283,7 +286,10 @@ private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
                         if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
                         else Modifier.glass(CircleShape, strong = true)
                     )
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggle),
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggle()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

@@ -26,6 +26,11 @@ import app.openlane.vpn.vpn.VpnController
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** Opens a screen directly: home, servers, tools, settings, proxy, log or apps. */
+        const val EXTRA_OPEN = "open"
+    }
+
     private var pendingTarget: Target? = null
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -55,8 +60,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_OPEN)?.let { app.openlane.vpn.ui.Nav.open.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) intent?.getStringExtra(EXTRA_OPEN)?.let { app.openlane.vpn.ui.Nav.open.value = it }
         enableEdgeToEdge()
         setContent {
             OpenlaneTheme {
