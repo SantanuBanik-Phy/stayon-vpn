@@ -267,6 +267,7 @@ object I18n {
         "Only chosen apps use the VPN" to "শুধু বাছাই করা অ্যাপ ভিপিএন ব্যবহার করবে",
         "Everything else goes direct" to "বাকি সব সরাসরি চলবে",
         "Choose apps" to "অ্যাপ বাছুন",
+        "Shortcuts" to "শর্টকাট",
         "Free VPN · no sign-up" to "ফ্রি ভিপিএন · সাইন-আপ লাগে না",
         "test" to "টেস্ট",
         "Apps" to "অ্যাপ",

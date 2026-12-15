@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import app.openlane.vpn.ui.Text
+import app.openlane.vpn.ui.SectionTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -218,6 +221,7 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         Spacer(Modifier.height(16.dp))
     }
     // Shortcuts sit below the live connection details, so Next server / Pause stay right under the location.
+    SectionTitle("Shortcuts")
     QuickActions(openTools, openApps)
     Spacer(Modifier.height(18.dp))
 
@@ -337,7 +341,7 @@ private fun Header(st: VpnStatus) {
     val pal = LocalPalette.current
     var themes by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        app.openlane.vpn.ui.OpenlaneLogo(size = 40.dp, glow = st.phase == Phase.CONNECTED)
+        app.openlane.vpn.ui.OpenlaneLogo(size = 42.dp, shine = st.phase == Phase.CONNECTED)
         Spacer(Modifier.width(10.dp))
         Column {
             Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
@@ -396,6 +400,10 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
     val inf = rememberInfiniteTransition(label = "pulse")
     val sweep by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "sweep")
     val pulse by inf.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "breath")
+    // While protected: a comet of light circles the ring and a sheen sweeps across the button.
+    val orbit by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "orbit")
+    val sheen by inf.animateFloat(-0.6f, 1.6f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sheen")
+    val connected = st.phase == Phase.CONNECTED
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(236.dp), contentAlignment = Alignment.Center) {
@@ -418,7 +426,28 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                         style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
                     )
                 } else if (st.phase == Phase.CONNECTED) {
-                    drawCircle(color, radius = r * 0.80f, center = c, style = Stroke(width = 4.dp.toPx()))
+                    drawCircle(Brush.sweepGradient(pal.gradient + pal.gradient.first(), c), radius = r * 0.80f, center = c,
+                        style = Stroke(width = 4.dp.toPx()))
+                    // comet: a bright head with a fading tail running around the ring
+                    val ringBox = androidx.compose.ui.geometry.Size(r * 1.6f, r * 1.6f)
+                    val ringTl = Offset(c.x - r * 0.80f, c.y - r * 0.80f)
+                    rotate(orbit, c) {
+                        drawArc(
+                            Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, Color.White.copy(alpha = 0.9f)), c),
+                            startAngle = 0f, sweepAngle = 359f, useCenter = false, topLeft = ringTl, size = ringBox,
+                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                        val head = Offset(c.x + r * 0.80f, c.y)
+                        drawCircle(Brush.radialGradient(listOf(Color.White, pal.accent.copy(alpha = 0.6f), Color.Transparent), head, 14.dp.toPx()),
+                            radius = 14.dp.toPx(), center = head)
+                    }
+                    // small sparkles orbiting further out, slower and the other way
+                    for (i in 0 until 3) {
+                        val a = Math.toRadians((-orbit * 0.6f + i * 120f).toDouble())
+                        val p = Offset(c.x + (r * 0.92f) * kotlin.math.cos(a).toFloat(), c.y + (r * 0.92f) * kotlin.math.sin(a).toFloat())
+                        drawCircle(pal.accent2.copy(alpha = 0.85f), radius = 2.5.dp.toPx(), center = p)
+                        drawCircle(pal.accent2.copy(alpha = 0.25f), radius = 6.dp.toPx(), center = p)
+                    }
                 } else {
                     drawCircle(Brush.sweepGradient(pal.gradient + pal.accent, c), radius = r * 0.80f, center = c,
                         alpha = 0.55f, style = Stroke(width = 3.dp.toPx()))
@@ -430,6 +459,18 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                         if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
                         else Modifier.glass(CircleShape, strong = true)
                     )
+                    .drawWithContent {
+                        drawContent()
+                        if (connected) {
+                            val w = size.width
+                            // glossy top highlight + a moving diagonal sheen
+                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
+                                Offset(w * 0.32f, w * 0.25f), w * 0.5f), radius = w / 2, center = Offset(w / 2, w / 2))
+                            val x = sheen * w
+                            drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f), Color.Transparent),
+                                Offset(x - w * 0.3f, 0f), Offset(x + w * 0.3f, w)), radius = w / 2, center = Offset(w / 2, w / 2))
+                        }
+                    }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onToggle()

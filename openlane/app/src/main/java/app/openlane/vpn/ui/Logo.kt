@@ -10,69 +10,63 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.openlane.vpn.ui.theme.LocalPalette
+
+/** Brand colours of the logo (same as the launcher icon). */
+val LogoGradient = listOf(Color(0xFF19E3C4), Color(0xFF3B6BFF), Color(0xFFB33CFF))
+
+/** The logo's white mark on a 108-unit grid: a shield with an open lane running to a star (lane and star cut out). */
+private const val MARK = "M54,27 L76,35.5 L76,53 C76,67.5 66.5,78.5 54,84 C41.5,78.5 32,67.5 32,53 L32,35.5 Z M50.6,44 L57.4,44 L65.19,76.80 C61.95,79.76 58.14,82.18 54.00,84.00 C49.86,82.18 46.05,79.76 42.81,76.80 Z M53.3,49h1.4v4.5h-1.4z M53.1,58h1.8v6h-1.8z M52.8,69h2.4v7.5h-2.4z M54,32.5 C54.6,36.4 55.4,37.2 59.3,37.8 C55.4,38.4 54.6,39.2 54,43.1 C53.4,39.2 52.6,38.4 48.7,37.8 C52.6,37.2 53.4,36.4 54,32.5 Z"
 
 /**
- * The Openlane logo, drawn live so it follows the theme: an open ring (the "O") whose ends flow into a
- * lane leading to a bright destination. Same shapes as the launcher icon (108-unit grid, centre 54).
- * [glow] makes the destination star pulse gently (used while connected).
+ * The Openlane logo: a bright gradient tile with a white shield whose open lane runs up to a star.
+ * [shine] sweeps a band of light across it (used while protected).
  */
 @Composable
-fun OpenlaneLogo(size: Dp = 36.dp, tile: Boolean = true, glow: Boolean = false, modifier: Modifier = Modifier) {
-    val pal = LocalPalette.current
-    val pulse by if (glow) rememberInfiniteTransition(label = "logo").animateFloat(
-        0.85f, 1.15f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse), label = "star",
-    ) else androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+fun OpenlaneLogo(size: Dp = 40.dp, shine: Boolean = false, modifier: Modifier = Modifier) {
+    val mark = remember { PathParser().parsePathString(MARK).toPath().apply { fillType = PathFillType.EvenOdd } }
+    val sweep by if (shine) rememberInfiniteTransition(label = "logo").animateFloat(
+        -1f, 2f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "sheen",
+    ) else remember { androidx.compose.runtime.mutableFloatStateOf(-2f) }
     Canvas(modifier.size(size)) {
-        val u = this.size.minDimension / 108f
-        if (tile) {
-            drawRoundRect(
-                Brush.linearGradient(listOf(Color(0xFF1B2160), Color(0xFF060918)), Offset.Zero, Offset(this.size.width, this.size.height)),
-                cornerRadius = CornerRadius(this.size.minDimension * 0.3f),
-            )
-            drawCircle(Brush.radialGradient(listOf(pal.accent.copy(alpha = 0.32f), Color.Transparent), Offset(54 * u, 46 * u), 34 * u),
-                radius = 34 * u, center = Offset(54 * u, 46 * u))
-        }
-        // When drawn without a tile, zoom in so the mark fills the space.
-        val z = if (tile) 1f else 1.45f
-        scale(z, pivot = Offset(54 * u, 58 * u)) {
-            val lane = Path().apply {
-                moveTo(45 * u, 64 * u); cubicTo(43 * u, 72 * u, 39 * u, 80 * u, 34 * u, 88 * u)
-                lineTo(74 * u, 88 * u); cubicTo(69 * u, 80 * u, 65 * u, 72 * u, 63 * u, 64 * u); close()
-            }
-            drawPath(lane, Brush.verticalGradient(listOf(pal.accent2, pal.accent3.copy(alpha = 0f)), 64 * u, 88 * u))
-            listOf(Triple(53.4f, 67.5f, 3.2f), Triple(53.2f, 73.5f, 3.8f), Triple(53f, 80f, 4.5f)).forEach { (x, y, h) ->
-                val w = (54f - x) * 2
-                drawRect(Color.White.copy(alpha = 0.9f), Offset(x * u, y * u), Size(w * u, h * u))
-            }
-            drawArc(
-                Brush.linearGradient(listOf(pal.accent, pal.accent2, pal.accent3), Offset(33 * u, 26 * u), Offset(75 * u, 68 * u)),
-                startAngle = 119.3f, sweepAngle = 301.4f, useCenter = false,
-                topLeft = Offset(34 * u, 27.2f * u), size = Size(40 * u, 40 * u),
-                style = Stroke(width = 7 * u, cap = StrokeCap.Round),
-            )
-            scale(pulse, pivot = Offset(54 * u, 44.5f * u)) {
-                val star = Path().apply {
-                    moveTo(54 * u, 37.5f * u)
-                    cubicTo(54.8f * u, 42.6f * u, 55.9f * u, 43.7f * u, 61 * u, 44.5f * u)
-                    cubicTo(55.9f * u, 45.3f * u, 54.8f * u, 46.4f * u, 54 * u, 51.5f * u)
-                    cubicTo(53.2f * u, 46.4f * u, 52.1f * u, 45.3f * u, 47 * u, 44.5f * u)
-                    cubicTo(52.1f * u, 43.7f * u, 53.2f * u, 42.6f * u, 54 * u, 37.5f * u); close()
+        val s = this.size.minDimension
+        val tile = Path().apply { addRoundRect(RoundRect(0f, 0f, s, s, CornerRadius(s * 0.3f))) }
+        clipPath(tile) {
+            drawRect(Brush.linearGradient(LogoGradient, Offset(s * 0.1f, 0f), Offset(s * 0.9f, s)))
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), Offset(s * 0.3f, s * 0.2f), s * 0.55f),
+                radius = s * 0.55f, center = Offset(s * 0.3f, s * 0.2f))
+            // The mark fills the middle of the tile (the launcher icon's safe zone is 66 of 108 units).
+            val k = s / 66f
+            // Mark centre (54, 55.5) to the tile centre, at 0.85 of the icon's scale.
+            translate(-12.9f * k, -14.175f * k) {
+                scale(k * 0.85f, pivot = Offset.Zero) {
+                    drawPath(mark, Color(0x33000040).copy(alpha = 0.18f))
                 }
-                if (glow) drawCircle(pal.accent.copy(alpha = 0.35f), 6.5f * u, Offset(54 * u, 44.5f * u))
-                drawPath(star, Color.White)
+            }
+            translate(-12.9f * k, -15.2f * k) {
+                scale(k * 0.85f, pivot = Offset.Zero) {
+                    drawPath(mark, Color.White)
+                }
+            }
+            if (sweep > -1.5f) {
+                val x = sweep * s
+                drawRect(Brush.linearGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent),
+                    Offset(x - s * 0.35f, 0f), Offset(x + s * 0.35f, s)))
             }
         }
     }

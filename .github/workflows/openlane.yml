@@ -173,7 +173,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "version=1.6.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
+          echo "version=1.7.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
           cp openlane/app/src/main/assets/proton.json dist/proton.json
           gh release upload "$DROPBOX" dist/* --repo "${{ github.repository }}" --clobber
 
