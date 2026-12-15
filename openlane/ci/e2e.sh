@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
-# Tap the centre of the first node whose text or content-desc matches $1.
+# Tap the centre of the first node whose text or content-desc matches $1 (fallback: x y in $2 $3).
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
@@ -27,7 +27,9 @@ for node in re.findall(r"<node [^>]*>", xml):
             print((x1 + x2) // 2, (y1 + y2) // 2); break
 PY
 )
-  if [ -n "$xy" ]; then adb shell input tap $xy; echo "tapped '$1' at $xy"; else echo "could not find '$1'"; fi
+  if [ -n "$xy" ]; then adb shell input tap $xy; echo "tapped '$1' at $xy"
+  elif [ -n "${2:-}" ]; then adb shell input tap "$2" "$3"; echo "fallback tap for '$1' at $2 $3"
+  else echo "could not find '$1'"; fi
 }
 
 adb install -r -g "$APK"
@@ -43,7 +45,8 @@ tap_text "Tools"; sleep 3; shot 03-tools
 tap_text "Settings"; sleep 3; shot 04-settings
 tap_text "VPN"; sleep 2
 
-adb shell am start-foreground-service -n $PKG/.vpn.OpenlaneVpnService -a $PKG.CONNECT --es target best
+# Connect with the big power button, the way a person would.
+tap_text "Connect" 540 585
 connected=0
 for i in $(seq 1 80); do
   if adb logcat -d -s Openlane:I | grep -q "Connected to"; then connected=1; break; fi
@@ -52,15 +55,15 @@ done
 sleep 12
 shot 05-home-connected
 adb shell dumpsys connectivity | grep -i -m5 "VPN" > "$OUT/connectivity.txt" || true
-adb shell ip addr show tun0 > "$OUT/tun0.txt" 2>&1 || true
+{ echo "# tun0"; adb shell ip addr show tun0 2>&1; } > "$OUT/tun0.txt" || true
 
 tap_text "Tools"; sleep 2
 tap_text "Start test"; sleep 25; shot 06-speedtest
 tap_text "VPN"; sleep 2
 
 # Kill-switch style failover: ask for the next server and make sure it reconnects.
-adb logcat -d -s Openlane:I > "$OUT/log-before-next.txt"
-adb shell am startservice -n $PKG/.vpn.OpenlaneVpnService -a $PKG.NEXT
+{ echo "# before next"; adb logcat -d -s Openlane:I; } > "$OUT/log-before-next.txt"
+tap_text "Next server"
 next_ok=0
 for i in $(seq 1 60); do
   n=$(adb logcat -d -s Openlane:I | grep -c "Connected to")
@@ -70,10 +73,10 @@ done
 sleep 5
 shot 07-after-next-server
 
-adb shell am startservice -n $PKG/.vpn.OpenlaneVpnService -a $PKG.DISCONNECT
+tap_text "Disconnect" 540 585
 sleep 4
 shot 08-disconnected
-adb logcat -d -s Openlane:V > "$OUT/openlane-log.txt"
+{ echo "# Openlane log"; adb logcat -d -s Openlane:V; } > "$OUT/openlane-log.txt"
 adb logcat -d '*:E' | tail -n 300 > "$OUT/errors.txt"
 rm -f "$OUT/ui.xml"
 

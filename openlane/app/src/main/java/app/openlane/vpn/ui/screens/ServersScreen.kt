@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,7 +105,19 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importUri = uri }
 
-    fun ping(s: Server) = live[s.id] ?: s.pingMs.takeIf { it > 0 }
+    // Only show ping measured from this phone. The list's own ping figure is measured from Japan.
+    fun ping(s: Server): Int? = live[s.id]
+
+    suspend fun pingSample() {
+        pinging = true
+        val sample = servers.groupBy { it.countryCode }.values.flatMap { l -> l.sortedByDescending { ServerRepository.rank(it) }.take(4) }.take(80)
+        runCatching { ServerRepository.measurePing(sample) }
+        pinging = false
+    }
+
+    LaunchedEffect(servers.isNotEmpty()) {
+        if (servers.isNotEmpty() && live.isEmpty() && !pinging) pingSample()
+    }
 
     val groups = remember(servers, query, sort, filter, favorites, live) {
         val q = query.trim().lowercase()
@@ -146,12 +159,7 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = {
-                if (!pinging) scope.launch {
-                    pinging = true
-                    val sample = servers.groupBy { it.countryCode }.values.flatMap { l -> l.sortedByDescending { ServerRepository.rank(it) }.take(4) }.take(80)
-                    runCatching { ServerRepository.measurePing(sample) }
-                    pinging = false
-                }
+                if (!pinging) scope.launch { pingSample() }
             }) {
                 if (pinging) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.NetworkCheck, "Measure ping")
             }
