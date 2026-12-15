@@ -1,8 +1,8 @@
 {
-  "versionCode": 121,
-  "versionName": "1.4.21",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.4.21.apk",
-  "sha256": "da03d8b0f3ed53f086ac496597878e5ead3e4766daf268c87293ad8658d03da0",
-  "size": 10054036,
-  "notes": "Proton VPN free servers by country (Singapore, Japan, USA and 7 more) with your own login, kept encrypted on your phone. New Proxy only mode sends every app through your HTTP or SOCKS5 proxy without a VPN server. VPN / Proxy switch on Home and a cleaner look."
+  "versionCode": 124,
+  "versionName": "1.5.24",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.5.24.apk",
+  "sha256": "ada20be663e3173d081894c92bc0a8f0c4e7ba90fe74700017c0a03e89848eb8",
+  "size": 10062304,
+  "notes": "Split tunnelling rebuilt: your apps load fast, pick 'Skip ticked' or 'Only ticked' right in the list, and apply changes with one tap while connected. Split tunnelling status on Home and in Tools, plus fixes."
 }
