@@ -107,6 +107,7 @@ object I18n {
         "Paused" to "বিরতি",
         "Not connected" to "সংযুক্ত নয়",
         "Tap to connect" to "সংযোগ করতে চাপুন",
+        "Tap to try again" to "আবার চেষ্টা করতে চাপুন",
         "Tap to resume now" to "এখনই চালু করতে চাপুন",
         "Finding the best server…" to "সেরা সার্ভার খোঁজা হচ্ছে…",
         "Updating the free server list…" to "ফ্রি সার্ভারের তালিকা আপডেট হচ্ছে…",

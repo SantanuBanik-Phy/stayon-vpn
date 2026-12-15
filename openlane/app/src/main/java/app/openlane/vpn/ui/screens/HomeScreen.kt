@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -304,10 +305,12 @@ private fun FailedCard(error: String, onRetry: () -> Unit, alt: String, onAlt: (
             Spacer(Modifier.height(6.dp))
             Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onRetry) { Text("Try again") }
-                OutlinedButton(onClick = onAlt) { Text(alt, maxLines = 1) }
-                extra?.let { (label, go) -> OutlinedButton(onClick = go) { Text(label, maxLines = 1) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Try again", maxLines = 1) }
+                OutlinedButton(onClick = onAlt, modifier = Modifier.weight(1f)) { Text(alt, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            extra?.let { (label, go) ->
+                TextButton(onClick = go, modifier = Modifier.fillMaxWidth()) { Text(label, maxLines = 1) }
             }
         }
     }
@@ -447,6 +450,8 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                 }
                 Phase.PAUSED -> "Tap to resume now"
                 Phase.IDLE -> words.idleSub
+                // The card below explains what went wrong; keep the hero short.
+                Phase.FAILED -> if (st.error != null) "Tap to try again" else st.detail
                 else -> st.detail
             }
             Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
