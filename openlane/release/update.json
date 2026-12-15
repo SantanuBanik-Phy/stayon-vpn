@@ -1,8 +1,8 @@
 {
-  "versionCode": 126,
-  "versionName": "1.6.26",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.6.26.apk",
-  "sha256": "45564140820cf9e02eaf56ba73237d997befb7631303509cf118e554197d1078",
-  "size": 10078424,
-  "notes": "New Openlane logo and splash, live logo that glows when you're connected, quick actions on Home (speed test, apps, kill switch, data today), data used today and this month with a 7-day chart, a Home screen widget, and a gentle buzz when you connect."
+  "versionCode": 128,
+  "versionName": "1.7.28",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.7.28.apk",
+  "sha256": "ffd0be0d319361fb6d9377f6fc4368c8b79f36026d16d07f1a72a188cb41ee1b",
+  "size": 10087988,
+  "notes": "Brand-new bright Openlane logo, a connect button that shines while you're protected, a Shortcuts section on Home, and Next server now falls back to your working server if no other one answers."
 }
