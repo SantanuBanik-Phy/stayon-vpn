@@ -125,6 +125,7 @@ class OpenlaneVpnService : VpnService() {
 
     private fun startConnect(target: Target) {
         userStopped = false
+        fallbackServer = null
         currentTarget = target
         pauseJob?.cancel()
         if (proxyMode || proxyRun != null) {
@@ -152,6 +153,8 @@ class OpenlaneVpnService : VpnService() {
         }
     }
 
+    @Volatile private var fallbackServer: Server? = null
+
     private fun nextServer() {
         val st = VpnController.status.value
         if (proxyMode) return
@@ -168,6 +171,8 @@ class OpenlaneVpnService : VpnService() {
         }
         VpnController.log("Switching to another server")
         startConnect(target)
+        // If no other server answers, go back to the one that was working instead of leaving the user offline.
+        fallbackServer = current?.takeIf { st.phase == Phase.CONNECTED }
     }
 
     private fun pause(minutes: Int) {
@@ -535,6 +540,13 @@ class OpenlaneVpnService : VpnService() {
                 }
             }
             if (!droppedAfterConnect) {
+                val fb = fallbackServer
+                fallbackServer = null
+                if (fb != null && !userStopped) {
+                    VpnController.log("No other server answered, going back to ${fb.shortName}")
+                    connectLoop(Target.Single(fb.id))
+                    return
+                }
                 fail("None of the ${list.size} servers answered. Try another country or refresh the list.")
                 return
             }
