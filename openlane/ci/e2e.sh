@@ -10,25 +10,46 @@ mkdir -p "$OUT"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 # Tap the centre of the first node whose text, content-desc or test tag matches $1 (fallback: x y in $2 $3).
+# A system "isn't responding" / "keeps stopping" dialog (emulator hiccup, e.g. the launcher) is closed first.
 tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
-  local xy
-  xy=$(python3 - "$1" "$OUT/ui.xml" <<'PY'
+  local xy try
+  for try in 1 2; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+    xy=$(python3 - "$1" "$OUT/ui.xml" <<'PY2'
 import html, re, sys
 want, path = sys.argv[1], sys.argv[2]
 xml = open(path, encoding="utf-8", errors="ignore").read()
-for node in re.findall(r"<node [^>]*>", xml):
+nodes = re.findall(r"<node [^>]*>", xml)
+def centre(node):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b: return None
+    x1, y1, x2, y2 = map(int, b.groups())
+    return f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
+m = re.search(r'text="([^"]*)(isn\'t responding|keeps stopping|has stopped)"', html.unescape(xml))
+if m:
+    # Our own app: wait. Anything else (launcher, system UI): close it.
+    pick = ("Wait",) if "Openlane" in m.group(1) else ("Close app", "Close", "OK")
+    for node in nodes:
+        t = re.search(r' text="([^"]*)"', node)
+        if t and html.unescape(t.group(1)) in pick:
+            c = centre(node)
+            if c: print("DIALOG", c); sys.exit(0)
+for node in nodes:
     t = re.search(r' text="([^"]*)"', node); d = re.search(r' content-desc="([^"]*)"', node)
     r = re.search(r' resource-id="([^"]*)"', node)
     same = lambda v: html.unescape(v) == want or html.unescape(v).startswith(want + ", ")
     if (t and same(t.group(1))) or (d and same(d.group(1))) or (r and r.group(1) == want):
-        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        if b:
-            x1, y1, x2, y2 = map(int, b.groups())
-            print((x1 + x2) // 2, (y1 + y2) // 2); break
-PY
+        c = centre(node)
+        if c: print(c); break
+PY2
 )
+    case "$xy" in
+      DIALOG*) adb shell input tap ${xy#DIALOG }; echo "closed a system dialog"; sleep 3 ;;
+      *) break ;;
+    esac
+  done
+  case "$xy" in DIALOG*) xy="" ;; esac
   if [ -n "$xy" ]; then adb shell input tap $xy; echo "tapped '$1' at $xy"
   elif [ -n "${2:-}" ]; then adb shell input tap "$2" "$3"; echo "fallback tap for '$1' at $2 $3"
   else echo "could not find '$1'"; fi
@@ -68,6 +89,7 @@ web_check() {
   echo "(exit ${PIPESTATUS[0]})" >> "$1-ip.txt"
 }
 
+adb shell settings put global hide_error_dialogs 1 2>/dev/null || true
 adb install -r -g "$APK"
 adb shell appops set $PKG ACTIVATE_VPN allow
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
@@ -77,6 +99,7 @@ grep -q "^HTTP/1" "$OUT/baseline-no-vpn-name.txt" && echo "baseline_web=1" > "$O
 
 adb shell am start -W -n $PKG/.MainActivity
 sleep 12
+tap_text "__close_system_dialogs__" >/dev/null   # only closes an emulator "isn't responding" dialog, if any
 shot 01-home-idle
 tap_text "Locations"; sleep 6; shot 02-locations
 tap_text "Tools"; sleep 3; shot 03-tools
