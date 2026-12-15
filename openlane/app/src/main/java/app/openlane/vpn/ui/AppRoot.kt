@@ -92,6 +92,7 @@ fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
                             openProxy = { sub = "proxy" },
                             openProton = { sub = "proton" },
                             openApps = { sub = "apps" },
+                            openTools = { tab = "tools" },
                         )
                         "servers" -> ServersScreen(onConnect = connectAndShow)
                         "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" }, openProton = { sub = "proton" }, openApps = { sub = "apps" })

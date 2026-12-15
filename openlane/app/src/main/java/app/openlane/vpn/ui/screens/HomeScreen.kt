@@ -118,6 +118,7 @@ fun HomeScreen(
     openProxy: () -> Unit,
     openProton: () -> Unit,
     openApps: () -> Unit = {},
+    openTools: () -> Unit = {},
 ) {
     val st by VpnController.status.collectAsState()
     val mode by Settings.homeMode.collectAsState()
@@ -130,7 +131,7 @@ fun HomeScreen(
         ModeSwitch(mode) { Settings.setHomeMode(it) }
         Spacer(Modifier.height(8.dp))
         when (mode) {
-            HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps)
+            HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps, openTools)
             HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy)
         }
         Text(
@@ -144,7 +145,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () -> Unit, openProton: () -> Unit, openApps: () -> Unit) {
+private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () -> Unit, openProton: () -> Unit, openApps: () -> Unit, openTools: () -> Unit) {
     val lastTarget by Settings.lastTarget.collectAsState()
     val favorites by Settings.favorites.collectAsState()
     val servers by ServerRepository.vpnGate.collectAsState()
@@ -195,7 +196,9 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
     LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers)
     if (selected.isProton) ProtonAccountLine(openProton)
     SplitLine(openApps)
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
+    QuickActions(openTools, openApps)
+    Spacer(Modifier.height(14.dp))
 
     ConnectedDetails(vst, Mode.VPN)
 
@@ -333,14 +336,21 @@ private fun Header(st: VpnStatus) {
     val pal = LocalPalette.current
     var themes by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(34.dp).clip(CircleShape)
-                .background(Brush.linearGradient(listOf(pal.accent, pal.accent2))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp)) }
+        app.openlane.vpn.ui.OpenlaneLogo(size = 40.dp, glow = st.phase == Phase.CONNECTED)
         Spacer(Modifier.width(10.dp))
-        Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
-            brush = Brush.linearGradient(pal.gradient), fontWeight = FontWeight.Bold))
+        Column {
+            Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
+                brush = Brush.linearGradient(pal.gradient), fontWeight = FontWeight.Bold))
+            Text(
+                when {
+                    st.phase == Phase.CONNECTED && st.mode == Mode.PROXY -> "Proxy on"
+                    st.phase == Phase.CONNECTED -> "Protected · ${st.server?.countryName ?: ""}"
+                    st.isActive -> "Connecting…"
+                    else -> "Free VPN · no sign-up"
+                },
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+        }
         Spacer(Modifier.weight(1f))
         if (st.isActive && st.mode == Mode.PROXY) { Pill("PROXY", MaterialTheme.colorScheme.secondary); Spacer(Modifier.width(6.dp)) }
         else if (st.isActive && st.server?.proton == true) { Pill("PROTON", ProtonViolet); Spacer(Modifier.width(6.dp)) }
@@ -376,6 +386,11 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
         Phase.IDLE -> MaterialTheme.colorScheme.outline
     }
     val color by animateColorAsState(target, tween(600), label = "ring")
+    var lastPhase by remember { mutableStateOf(st.phase) }
+    LaunchedEffect(st.phase) {
+        if (st.phase == Phase.CONNECTED && lastPhase != Phase.CONNECTED) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        lastPhase = st.phase
+    }
     val busy = st.phase == Phase.CONNECTING || st.phase == Phase.RECONNECTING
     val inf = rememberInfiniteTransition(label = "pulse")
     val sweep by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "sweep")

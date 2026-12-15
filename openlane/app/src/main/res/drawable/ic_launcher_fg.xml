@@ -1,16 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Openlane logo: an open ring (the "O") whose ends flow into a lane leading to a bright destination. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,27 L76,35 L76,52 C76,66 66,77 54,82 C42,77 32,66 32,52 L32,35 Z">
+    <path android:pathData="M45,64 C43,72 39,80 34,88 L74,88 C69,80 65,72 63,64 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear"
-                android:startX="32" android:startY="27"
-                android:endX="76" android:endY="82"
-                android:startColor="#FF3DF5C8" android:endColor="#FF4C7DFF" />
+                android:startX="54" android:startY="64" android:endX="54" android:endY="88"
+                android:startColor="#FF5B7BFF" android:endColor="#00A06BFF" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#FF0B1230" android:pathData="M45,74 L50.5,40 L57.5,40 L63,74 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M53.2,44h1.6v5h-1.6z M53.1,53h1.8v6h-1.8z M52.9,63h2.2v7h-2.2z" />
+    <path android:fillColor="#E6FFFFFF"
+        android:pathData="M53.4,67.5h1.2v3.2h-1.2z M53.2,73.5h1.6v3.8h-1.6z M53,80h2v4.5h-2z" />
+    <path android:pathData="M44.2,64.6 A20,20 0 1,1 63.8,64.6"
+        android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear"
+                android:startX="33" android:startY="26" android:endX="75" android:endY="68">
+                <item android:offset="0" android:color="#FF3DF5C8" />
+                <item android:offset="0.5" android:color="#FF4C8DFF" />
+                <item android:offset="1" android:color="#FFA06BFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,37.5 C54.8,42.6 55.9,43.7 61,44.5 C55.9,45.3 54.8,46.4 54,51.5 C53.2,46.4 52.1,45.3 47,44.5 C52.1,43.7 53.2,42.6 54,37.5 Z" />
 </vector>

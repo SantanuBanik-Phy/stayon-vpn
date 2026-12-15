@@ -8,16 +8,28 @@ import app.openlane.vpn.data.CustomProfiles
 import app.openlane.vpn.data.ServerRepository
 import app.openlane.vpn.data.Settings
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
 class OpenlaneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Settings.init(this)
+        app.openlane.vpn.data.Usage.init(this)
         CustomProfiles.init(this)
         ServerRepository.init(this)
         app.openlane.vpn.data.ProtonAccount.init(this)
         app.openlane.vpn.data.ProtonServers.init(this)
         app.openlane.vpn.data.Geo.init(this)
         createChannels()
+        // Keep home-screen widgets in step with the connection.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
+            app.openlane.vpn.vpn.VpnController.status
+                .map { Triple(it.phase, it.mode, it.server?.id) }
+                .distinctUntilChanged()
+                .collect { runCatching { app.openlane.vpn.system.OpenlaneWidget.refresh(this@OpenlaneApp, app.openlane.vpn.vpn.VpnController.status.value) } }
+        }
     }
 
     private fun createChannels() {

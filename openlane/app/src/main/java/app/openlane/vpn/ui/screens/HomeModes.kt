@@ -30,6 +30,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Router
@@ -339,5 +342,40 @@ fun SplitLine(openApps: () -> Unit) {
             else "Split tunnelling: only $n ${if (n == 1) "app uses" else "apps use"} the VPN",
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text("Change", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Four one-tap shortcuts under the location card. */
+@Composable
+fun QuickActions(openTools: () -> Unit, openApps: () -> Unit) {
+    val kill by app.openlane.vpn.data.Settings.killSwitch.collectAsState()
+    val usage by app.openlane.vpn.data.Usage.totals.collectAsState()
+    val splitMode by app.openlane.vpn.data.Settings.splitMode.collectAsState()
+    val splitApps by app.openlane.vpn.data.Settings.splitApps.collectAsState()
+    val pal = app.openlane.vpn.ui.theme.LocalPalette.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickTile(Modifier.weight(1f), Icons.Rounded.Speed, "Speed", "test", pal.accent, onClick = openTools)
+        QuickTile(Modifier.weight(1f), Icons.AutoMirrored.Rounded.CallSplit, "Apps",
+            if (splitMode == app.openlane.vpn.data.SplitMode.OFF || splitApps.isEmpty()) "all" else "${splitApps.size} split",
+            pal.accent2, onClick = openApps)
+        QuickTile(Modifier.weight(1f), if (kill) Icons.Rounded.Lock else Icons.Rounded.LockOpen, "Kill switch",
+            if (kill) "on" else "off", if (kill) pal.accent else MaterialTheme.colorScheme.outline,
+            onClick = { app.openlane.vpn.data.Settings.setKillSwitch(!kill) })
+        QuickTile(Modifier.weight(1f), Icons.Rounded.DataUsage, "Today", app.openlane.vpn.ui.Fmt.bytes(usage.today), pal.accent3, onClick = openTools)
+    }
+}
+
+@Composable
+private fun QuickTile(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String,
+                      tint: Color, onClick: () -> Unit) {
+    app.openlane.vpn.ui.AppCard(modifier, onClick = onClick) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }

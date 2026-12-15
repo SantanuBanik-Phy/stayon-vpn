@@ -106,6 +106,7 @@ class OpenlaneVpnService : VpnService() {
 
     override fun onDestroy() {
         userStopped = true
+        app.openlane.vpn.data.Usage.flush()
         proxyRun?.stop()
         proxyRun = null
         session?.stop()
@@ -310,6 +311,7 @@ class OpenlaneVpnService : VpnService() {
                 val dIn = (tx - lastTx).coerceAtLeast(0); val dOut = (rx - lastRx).coerceAtLeast(0)
                 VpnController.update { it.copy(bytesIn = tx, bytesOut = rx, rateIn = dIn, rateOut = dOut) }
                 VpnController.pushRate(dIn, dOut)
+                app.openlane.vpn.data.Usage.add(dIn + dOut)
                 notifyStatus(force = false)
             }
             lastTx = tx; lastRx = rx
@@ -842,6 +844,7 @@ class OpenlaneVpnService : VpnService() {
                 val rOut = ((outBytes - lastOut).coerceAtLeast(0) / secs).toLong()
                 VpnController.update { it.copy(bytesIn = inBytes, bytesOut = outBytes, rateIn = rIn, rateOut = rOut) }
                 VpnController.pushRate(rIn, rOut)
+                app.openlane.vpn.data.Usage.add((inBytes - lastIn).coerceAtLeast(0) + (outBytes - lastOut).coerceAtLeast(0))
             }
             lastIn = inBytes
             lastOut = outBytes

@@ -3,6 +3,8 @@ package app.openlane.vpn.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,6 +214,9 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Un
         }
 
         // ---- Connection details ----
+        SectionTitle("Data used")
+        UsageCard()
+
         SectionTitle("Connection")
         AppCard {
             Column(Modifier.padding(vertical = 4.dp)) {
@@ -301,3 +306,50 @@ private fun Detail(icon: androidx.compose.ui.graphics.vector.ImageVector, label:
         Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
+
+
+/** Data through Openlane today, this month, and a 7-day bar chart. Counted on the phone only. */
+@Composable
+private fun UsageCard() {
+    val u by app.openlane.vpn.data.Usage.totals.collectAsState()
+    val pal = app.openlane.vpn.ui.theme.LocalPalette.current
+    AppCard {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text("Today", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Fmt.bytes(u.today), style = MaterialTheme.typography.headlineSmall)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("This month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Fmt.bytes(u.month), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            val max = (u.days.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                u.days.forEachIndexed { i, (day, bytes) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val frac = (bytes.toFloat() / max).coerceIn(0.04f, 1f)
+                        Box(
+                            Modifier.fillMaxWidth().height((52 * frac).dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    if (i == u.days.lastIndex) listOf(pal.accent, pal.accent2) else listOf(pal.accent2.copy(alpha = 0.55f), pal.accent3.copy(alpha = 0.35f))))
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(dayLabel(day), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Counted on this phone only, for the VPN and proxy-only mode.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun dayLabel(yyyymmdd: String): String = runCatching {
+    val d = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(yyyymmdd)!!
+    java.text.SimpleDateFormat("EEE", app.openlane.vpn.data.I18n.locale()).format(d)
+}.getOrDefault("")

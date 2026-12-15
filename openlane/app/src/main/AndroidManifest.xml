@@ -70,6 +70,18 @@
         </service>
 
         <receiver
+            android:name=".system.OpenlaneWidget"
+            android:exported="true"
+            android:label="Openlane">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".system.BootReceiver"
             android:exported="true">
             <intent-filter>
