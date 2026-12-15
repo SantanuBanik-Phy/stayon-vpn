@@ -1,0 +1,34 @@
+name: Openlane publish update
+
+# The release APK is signed outside CI (the key never touches GitHub) and committed to
+# openlane/release/. This publishes it, with update.json, to the openlane-stable release,
+# which the app's built-in updater reads.
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['openlane/release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: openlane/release
+      - name: Publish to openlane-stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eux
+          cd openlane/release
+          ls -la
+          gh release view openlane-stable --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create openlane-stable --repo "$REPO" --target "${{ github.sha }}" --latest=false \
+              --title "Openlane VPN" --notes "Newest Openlane VPN. Download the OpenlaneVPN APK below and install it. The app also updates itself from here."
+          python3 -c "import json; d=json.load(open('update.json')); print(d['versionName'], d['versionCode'])"
+          gh release upload openlane-stable OpenlaneVPN-*.apk update.json --repo "$REPO" --clobber
