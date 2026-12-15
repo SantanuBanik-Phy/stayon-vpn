@@ -121,7 +121,7 @@ private fun ThemeSwatch(style: ThemeStyle, dark: Boolean, selected: Boolean, mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(if (columns >= 4) 0.82f else 1.15f).clip(shape)
+            Modifier.fillMaxWidth().aspectRatio(1.15f).clip(shape)
                 .border(if (selected) 2.5.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape),
         ) {
             MiniPreview(palette(style, dark), Modifier.fillMaxSize())
