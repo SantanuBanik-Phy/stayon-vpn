@@ -219,5 +219,7 @@ jobs:
         run: |
           ls -la e2e || exit 0
           cp testproxy.log e2e/proxy-server-log.txt 2>/dev/null || true
+          # GitHub refuses empty uploads, so give empty files a placeholder line.
+          for f in e2e/*; do [ -s "$f" ] || echo "(empty)" > "$f"; done
           cd e2e && for f in *; do mv "$f" "e2e-$f"; done && cd ..
           gh release upload "$DROPBOX" e2e/* --repo "${{ github.repository }}" --clobber

@@ -368,6 +368,7 @@ class OpenlaneVpnService : VpnService() {
             } catch (e: Exception) {
                 return "Couldn't build the tunnel: ${e.message}"
             }
+            runCatching { File(noBackupFilesDir, "tproxy.log").delete() }
             val conf = File(noBackupFilesDir, "tproxy.yml")
             conf.writeText(buildString {
                 append("tunnel:\n")
@@ -390,6 +391,7 @@ class OpenlaneVpnService : VpnService() {
                 append("  cache-size: 10000\n")
                 append("misc:\n")
                 append("  connect-timeout: 10000\n")
+                append("  log-file: '").append(File(noBackupFilesDir, "tproxy.log").path).append("'\n")
                 append("  log-level: warn\n")
             })
             runCatching { TProxy.TProxyStopService() }
@@ -406,7 +408,20 @@ class OpenlaneVpnService : VpnService() {
         }
 
         fun stop() {
-            if (started) runCatching { TProxy.TProxyStopService() }
+            if (started) {
+                runCatching { TProxy.TProxyGetStats() }.getOrNull()?.takeIf { it.size >= 4 }?.let { st ->
+                    VpnController.log("Proxy mode off: ${st[2]} packets out (${st[3] / 1024} KB), ${st[0]} packets in (${st[1] / 1024} KB)")
+                }
+                runCatching { TProxy.TProxyStopService() }
+                // Engine warnings go to logcat only (they can name the sites apps visited), then the file is removed.
+                runCatching {
+                    val f = File(noBackupFilesDir, "tproxy.log")
+                    if (f.exists()) {
+                        f.readLines().takeLast(40).forEach { android.util.Log.w("OpenlaneEngine", it) }
+                        f.delete()
+                    }
+                }
+            }
             started = false
             bridge?.close(); bridge = null
             pfd?.let { runCatching { it.close() } }; pfd = null

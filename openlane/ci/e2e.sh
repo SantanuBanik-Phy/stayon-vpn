@@ -57,10 +57,23 @@ PY
   echo "could not scroll to '$1'"
 }
 
+# Fetch a page from the adb shell (not from Openlane), by name and by IP. stdin stays open a while
+# (sleep) so nc doesn't half-close before the reply, the way a browser behaves. Output goes to $1-name.txt / $1-ip.txt.
+web_check() {
+  adb shell id > "$1-diag.txt" 2>&1
+  adb shell 'ping -c 1 -W 5 example.com' >> "$1-diag.txt" 2>&1
+  adb shell '(printf "GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n"; sleep 8) | nc -w 20 example.com 80' 2>&1 | head -c 600 > "$1-name.txt"
+  echo "(exit ${PIPESTATUS[0]})" >> "$1-name.txt"
+  adb shell '(printf "GET / HTTP/1.1\r\nHost: one.one.one.one\r\nConnection: close\r\n\r\n"; sleep 8) | nc -w 20 1.1.1.1 80' 2>&1 | head -c 600 > "$1-ip.txt"
+  echo "(exit ${PIPESTATUS[0]})" >> "$1-ip.txt"
+}
+
 adb install -r -g "$APK"
 adb shell appops set $PKG ACTIVATE_VPN allow
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb logcat -c
+web_check "$OUT/baseline-no-vpn"
+grep -q "^HTTP/1" "$OUT/baseline-no-vpn-name.txt" && echo "baseline_web=1" > "$OUT/proxy-test.txt" || echo "baseline_web=0" > "$OUT/proxy-test.txt"
 
 adb shell am start -W -n $PKG/.MainActivity
 sleep 12
@@ -149,22 +162,34 @@ adb shell input swipe 540 700 540 1800 900; sleep 1
 adb shell am start -n $PKG/.MainActivity --es open proton >/dev/null; sleep 5
 shot 21-proton-open
 tap_text proton_user; sleep 1; adb shell input text "openlane-e2e-not-a-real-user"; sleep 1
+hide_kb
 tap_text proton_pass; sleep 1; adb shell input text "not-a-password"; sleep 1
 hide_kb
 tap_scroll "Save login"; sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+proton_saved=0
+adb shell cat /sdcard/ui.xml | grep -q 'text="Change login"' && proton_saved=1
 shot 22-proton-saved
+before_fail=$(adb logcat -d -s Openlane:I | grep -c "Failed:")
 tap_scroll "Fastest Proton server"
 proton_rejected=0
-for i in $(seq 1 40); do
-  if adb logcat -d -s Openlane:I | grep -q "Login rejected"; then proton_rejected=1; break; fi
+for i in $(seq 1 60); do
+  if adb logcat -d -s Openlane:I | grep -q "Failed: Proton didn't accept"; then proton_rejected=1; break; fi
+  [ "$(adb logcat -d -s Openlane:I | grep -c "Failed:")" -gt "$before_fail" ] && break
   sleep 3
 done
-sleep 4
+sleep 3
 shot 23-proton-login-refused
-adb logcat -d -s Openlane:I | grep -E "Trying [A-Z]{2}-FREE|Login rejected|AUTH|Proton|tls-crypt|VERIFY" | head -20 > "$OUT/proton.txt"
-echo "proton_login_refused_by_proton=$proton_rejected" >> "$OUT/proton.txt"
-adb shell input swipe 540 1800 540 600 900; sleep 3; shot 24-home-proton-countries
-adb shell input swipe 540 600 540 1800 900; sleep 1
+{
+  echo "proton_saved=$proton_saved"
+  adb logcat -d -s Openlane:I | grep -E "Trying [A-Z]{2}-FREE|Proton|Failed:" | tail -n 12
+  echo "proton_tries=$(adb logcat -d -s Openlane:I | grep -cE "Trying [A-Z]{2}-FREE")"
+  echo "proton_login_refused_by_proton=$proton_rejected"
+} > "$OUT/proton.txt"
+adb shell am start -n $PKG/.MainActivity --es open home >/dev/null; sleep 3
+tap_text "Proton VPN"; sleep 3
+adb shell input swipe 540 1800 540 700 900; sleep 3; shot 24-home-proton-countries
+adb shell input swipe 540 700 540 1800 900; sleep 1
 tap_text "Free servers"; sleep 2
 
 # ---- Proxy: save a real HTTP proxy, then a SOCKS5 one (both need a login). For each:
@@ -217,12 +242,16 @@ proxy_only() {  # the whole phone through the proxy, no VPN server; prove it wit
     sleep 2
   done
   sleep 4
-  adb shell 'printf "GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n" | nc -w 15 example.com 80' > "$OUT/proxy-only-$1-http.txt" 2>&1
+  web_check "$OUT/proxy-only-$1"
   local web=0
-  head -c 2000 "$OUT/proxy-only-$1-http.txt" | grep -q "HTTP/1" && web=1
-  sleep 3
+  grep -q "^HTTP/1" "$OUT/proxy-only-$1-name.txt" && web=1
+  local ipweb=0
+  grep -q "^HTTP/1" "$OUT/proxy-only-$1-ip.txt" && ipweb=1
+  local seen=0
+  [ -f testproxy.log ] && grep -q "tunnel open to example.com:80" testproxy.log && seen=1
+  sleep 2
   shot "26-proxy-only-$1-on"
-  echo "proxy_only_up_$1=$up proxy_only_web_$1=$web" >> "$OUT/proxy-test.txt"
+  echo "proxy_only_up_$1=$up proxy_only_web_$1=$web proxy_only_ip_$1=$ipweb proxy_server_saw_it_$1=$seen" >> "$OUT/proxy-test.txt"
   tap_text "Stop proxy"; sleep 4
   tap_text "VPN"; sleep 2
 }
@@ -241,6 +270,7 @@ if [ -n "${PROXY_PORT:-}" ]; then
 fi
 
 { echo "# Openlane log"; adb logcat -d -s Openlane:V; } > "$OUT/openlane-log.txt"
+adb logcat -d -s OpenlaneEngine:V > "$OUT/engine-log.txt"
 adb logcat -d '*:E' | tail -n 300 > "$OUT/errors.txt"
 mv -f "$OUT/ui.xml" "$OUT/last-ui.xml" 2>/dev/null || true
 
@@ -251,7 +281,7 @@ mv -f "$OUT/ui.xml" "$OUT/last-ui.xml" 2>/dev/null || true
   cat "$OUT/proxy-test.txt" 2>/dev/null
   cat "$OUT/proton.txt" 2>/dev/null
   cat "$OUT/home-india.txt" 2>/dev/null
-  grep "tunnel IP\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS\|Proxy mode\|Proxy tunnel\|Proxy refused\|Proxy engine" "$OUT/openlane-log.txt"
+  grep "tunnel IP\|Proxy mode off\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS\|Proxy mode\|Proxy tunnel\|Proxy refused\|Proxy engine" "$OUT/openlane-log.txt"
 } | tee "$OUT/summary.txt"
 
 [ "$connected" = 1 ]

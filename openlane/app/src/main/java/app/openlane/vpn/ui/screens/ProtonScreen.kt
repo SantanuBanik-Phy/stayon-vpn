@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -187,10 +189,20 @@ fun ProtonScreen(onBack: () -> Unit, onConnect: (Target) -> Unit) {
                         Icon(Icons.Rounded.Public, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                         Text("Open Proton account page")
                     }
+                    val saveLogin = {
+                        if (user.isNotBlank() && pass.isNotEmpty()) {
+                            focus.clearFocus()
+                            if (ProtonAccount.save(user, pass)) {
+                                user = ""; pass = ""; editing = false
+                                Toast.makeText(ctx, I18n.tr("Proton login saved, encrypted on this phone"), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = user, onValueChange = { user = it.trim() },
                         label = { Text("OpenVPN username") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
                         isError = ProtonAccount.looksLikeEmail(user),
                         supportingText = if (ProtonAccount.looksLikeEmail(user)) ({ Text("That looks like an email. Proton's OpenVPN username is a random-looking text.") }) else null,
                         modifier = Modifier.fillMaxWidth().testTag("proton_user"),
@@ -205,17 +217,12 @@ fun ProtonScreen(onBack: () -> Unit, onConnect: (Target) -> Unit) {
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { saveLogin() }),
                         modifier = Modifier.fillMaxWidth().testTag("proton_pass"),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(
-                            onClick = {
-                                focus.clearFocus()
-                                if (ProtonAccount.save(user, pass)) {
-                                    user = ""; pass = ""; editing = false
-                                    Toast.makeText(ctx, I18n.tr("Proton login saved, encrypted on this phone"), Toast.LENGTH_SHORT).show()
-                                }
-                            },
+                            onClick = { saveLogin() },
                             enabled = user.isNotBlank() && pass.isNotEmpty(),
                         ) { Text("Save login") }
                         if (info.saved) TextButton(onClick = { editing = false }) { Text("Cancel") }
