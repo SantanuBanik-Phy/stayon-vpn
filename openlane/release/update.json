@@ -1,8 +1,8 @@
 {
-  "versionCode": 124,
-  "versionName": "1.5.24",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.5.24.apk",
-  "sha256": "ada20be663e3173d081894c92bc0a8f0c4e7ba90fe74700017c0a03e89848eb8",
-  "size": 10062304,
-  "notes": "Split tunnelling rebuilt: your apps load fast, pick 'Skip ticked' or 'Only ticked' right in the list, and apply changes with one tap while connected. Split tunnelling status on Home and in Tools, plus fixes."
+  "versionCode": 126,
+  "versionName": "1.6.26",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.6.26.apk",
+  "sha256": "45564140820cf9e02eaf56ba73237d997befb7631303509cf118e554197d1078",
+  "size": 10078424,
+  "notes": "New Openlane logo and splash, live logo that glows when you're connected, quick actions on Home (speed test, apps, kill switch, data today), data used today and this month with a 7-day chart, a Home screen widget, and a gentle buzz when you connect."
 }
