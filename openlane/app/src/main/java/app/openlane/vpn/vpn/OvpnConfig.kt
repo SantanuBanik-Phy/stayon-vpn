@@ -3,7 +3,7 @@ package app.openlane.vpn.vpn
 import app.openlane.vpn.data.Server
 
 /**
- * Turns a server's .ovpn into a config the bundled OpenVPN 2.6 binary can run on Android:
+ * Turns a server's .ovpn into a config the bundled OpenVPN 2.7 binary can run on Android:
  * strips desktop-only directives, adds the management interface the app talks to, and keeps
  * compatibility with VPN Gate's older SoftEther servers.
  */

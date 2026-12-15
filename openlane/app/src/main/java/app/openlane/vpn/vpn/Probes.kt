@@ -6,7 +6,7 @@ import java.net.URL
 
 /** Network checks: where traffic really exits, whether the internet works, and how fast it is. */
 object Probes {
-    private fun get(url: String, timeoutMs: Int = 8000): String {
+    private fun get(url: String, timeoutMs: Int = 5000): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = timeoutMs
         c.readTimeout = timeoutMs

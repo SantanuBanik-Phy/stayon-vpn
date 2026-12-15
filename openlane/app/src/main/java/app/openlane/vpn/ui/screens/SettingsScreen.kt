@@ -210,7 +210,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
                 SettingRow(Icons.Rounded.Info, "Openlane VPN ${BuildConfig.VERSION_NAME}",
                     "No ads, no account, no tracking, no time limits. Nothing about you is collected or sent anywhere by the app.")
                 SettingRow(Icons.Rounded.Favorite, "Credits",
-                    "Free servers by the VPN Gate project (University of Tsukuba) and its volunteers. Tunnel engine: OpenVPN 2.6 (GPLv2), built with the ics-openvpn sources.")
+                    "Free servers by the VPN Gate project (University of Tsukuba) and its volunteers. Tunnel engine: OpenVPN 2.7 (GPLv2), built with the ics-openvpn sources.")
                 SettingRow(Icons.Rounded.Autorenew, "About free servers",
                     "Volunteer servers can see your traffic like any ISP would, and VPN Gate keeps connection logs. Use HTTPS sites, and import your own server for sensitive use.")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {

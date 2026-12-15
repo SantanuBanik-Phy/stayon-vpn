@@ -49,7 +49,7 @@ tap_text "VPN"; sleep 2
 tap_text "Connect" 540 585
 connected=0
 for i in $(seq 1 80); do
-  if adb logcat -d -s Openlane:I | grep -q "Connected to"; then connected=1; break; fi
+  if adb logcat -d -s Openlane:I | grep -q "), tunnel IP"; then connected=1; break; fi
   sleep 3
 done
 sleep 12
@@ -58,19 +58,21 @@ adb shell dumpsys connectivity | grep -i -m5 "VPN" > "$OUT/connectivity.txt" || 
 { echo "# tun0"; adb shell ip addr show tun0 2>&1; } > "$OUT/tun0.txt" || true
 
 tap_text "Tools"; sleep 2
-tap_text "Start test"; sleep 25; shot 06-speedtest
+tap_text "Start test"; sleep 32; shot 06-speedtest
 tap_text "VPN"; sleep 2
 
 # Kill-switch style failover: ask for the next server and make sure it reconnects.
 { echo "# before next"; adb logcat -d -s Openlane:I; } > "$OUT/log-before-next.txt"
+adb shell input swipe 540 1900 540 700 400; sleep 2
 tap_text "Next server"
 next_ok=0
 for i in $(seq 1 60); do
-  n=$(adb logcat -d -s Openlane:I | grep -c "Connected to")
+  n=$(adb logcat -d -s Openlane:I | grep -c "), tunnel IP")
   if [ "$n" -ge 2 ]; then next_ok=1; break; fi
   sleep 3
 done
 sleep 5
+adb shell input swipe 540 700 540 1900 400; sleep 2
 shot 07-after-next-server
 
 tap_text "Disconnect" 540 585
@@ -83,7 +85,7 @@ rm -f "$OUT/ui.xml"
 {
   echo "connected=$connected"
   echo "next_server_reconnected=$next_ok"
-  grep -m3 "Connected to\|Exit verified\|Tunnel up" "$OUT/openlane-log.txt"
+  grep "tunnel IP\|Exit verified\|Switching\|Tunnel up" "$OUT/openlane-log.txt"
 } | tee "$OUT/summary.txt"
 
 [ "$connected" = 1 ]

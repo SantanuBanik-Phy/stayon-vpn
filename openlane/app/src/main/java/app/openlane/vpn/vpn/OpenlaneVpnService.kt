@@ -272,6 +272,8 @@ class OpenlaneVpnService : VpnService() {
         session = s
         try {
             s.run()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             VpnController.log("Session error: ${e.message}")
             SessionResult.FAILED
