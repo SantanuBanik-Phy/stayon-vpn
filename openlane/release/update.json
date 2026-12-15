@@ -1,0 +1,8 @@
+{
+  "versionCode": 113,
+  "versionName": "1.1.13",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.1.13.apk",
+  "sha256": "cc2df62680ffa60f6a15e67bea3201f1e18f6afd1472e5ca260380deaa5fc20d",
+  "size": 9430200,
+  "notes": "New glass look, more free servers and countries, alerts when India, UK or Bangladesh come online, and automatic updates."
+}
