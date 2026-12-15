@@ -470,6 +470,12 @@ class OpenlaneVpnService : VpnService() {
             delay(1200)
             VpnController.update { it.copy(checkingExit = true) }
             val info = Probes.exitInfo(server.countryCode.takeIf { !server.custom })
+            // The lookup can outlive the session (user disconnected or switched): then it measured
+            // the wrong network, so drop it.
+            if (stopping || session !== this) {
+                VpnController.update { it.copy(checkingExit = false) }
+                return
+            }
             VpnController.update { it.copy(exit = info ?: it.exit, checkingExit = false) }
             if (info != null) {
                 VpnController.log("Exit verified: ${info.ip} ${info.city}, ${info.country} (${info.isp})")

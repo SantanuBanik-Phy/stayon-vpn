@@ -71,7 +71,10 @@ for i in $(seq 1 60); do
   if [ "$n" -ge 2 ]; then next_ok=1; break; fi
   sleep 3
 done
-sleep 5
+for i in $(seq 1 15); do
+  [ "$(adb logcat -d -s Openlane:I | grep -c "Exit verified")" -ge 2 ] && break
+  sleep 2
+done
 adb shell input swipe 540 700 540 1900 400; sleep 2
 shot 07-after-next-server
 
