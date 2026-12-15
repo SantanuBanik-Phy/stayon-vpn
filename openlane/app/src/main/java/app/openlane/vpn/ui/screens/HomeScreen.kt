@@ -196,9 +196,7 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
     LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers)
     if (selected.isProton) ProtonAccountLine(openProton)
     SplitLine(openApps)
-    Spacer(Modifier.height(10.dp))
-    QuickActions(openTools, openApps)
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(12.dp))
 
     ConnectedDetails(vst, Mode.VPN)
 
@@ -219,6 +217,9 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         }
         Spacer(Modifier.height(16.dp))
     }
+    // Shortcuts sit below the live connection details, so Next server / Pause stay right under the location.
+    QuickActions(openTools, openApps)
+    Spacer(Modifier.height(18.dp))
 
     when (provider) {
         VpnProvider.FREE -> {
