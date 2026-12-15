@@ -40,7 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import app.openlane.vpn.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -61,6 +61,17 @@ import app.openlane.vpn.data.ProtoPref
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.SplitMode
 import app.openlane.vpn.ui.ThemeGallery
+import app.openlane.vpn.data.AppLanguage
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material3.Slider
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import app.openlane.vpn.data.Updater
@@ -90,6 +101,10 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
     val launch by Settings.connectOnLaunch.collectAsState()
     val autoTarget by Settings.autoTarget.collectAsState()
     val proxy by Settings.proxy.collectAsState()
+    val glassOn by Settings.glassOn.collectAsState()
+    val language by Settings.language.collectAsState()
+    val glassOpacity by Settings.glassOpacity.collectAsState()
+    val motion by Settings.motion.collectAsState()
     val dynamic by Settings.dynamicColor.collectAsState()
     val status by VpnController.status.collectAsState()
 
@@ -104,12 +119,63 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp))
         }
 
-        SectionTitle("Theme")
+        SectionTitle("Language")
         AppCard {
-            Column(Modifier.padding(14.dp)) {
-                ThemeGallery(columns = 5)
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(AppLanguage.EN to "English", AppLanguage.BN to "বাংলা", AppLanguage.AUTO to "Auto").forEach { (l, name) ->
+                    val on = language == l
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                            .border(if (on) 1.5.dp else 0.dp, if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
+                            .clickable { Settings.setLanguage(l) }
+                            .padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(when (l) { AppLanguage.EN -> "Aa"; AppLanguage.BN -> "অ আ"; AppLanguage.AUTO -> "⚙" },
+                            style = MaterialTheme.typography.titleLarge, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        androidx.compose.material3.Text(name, style = MaterialTheme.typography.labelLarge,
+                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
+        SectionTitle("Look & feel")
+        AppCard {
+            Column(Modifier.padding(vertical = 14.dp)) {
+                ThemeGallery(Modifier.padding(horizontal = 14.dp), columns = 5)
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(Icons.Rounded.BlurOn, "Glass effect", "Frosted see-through cards. Turn off for solid cards", glassOn, onChange = Settings::setGlassOn)
+                AnimatedVisibility(visible = glassOn) {
+                    Column(Modifier.padding(start = 66.dp, end = 20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Glass transparency", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                when {
+                                    glassOpacity < 0.2f -> "Clear"
+                                    glassOpacity < 0.5f -> "Frosted"
+                                    glassOpacity < 0.8f -> "Milky"
+                                    else -> "Almost solid"
+                                },
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Slider(
+                            value = 1f - glassOpacity,
+                            onValueChange = { Settings.setGlassOpacity(1f - it) },
+                            steps = 4,
+                        )
+                        Row {
+                            Text("Less see-through", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.weight(1f))
+                            Text("More see-through", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                SwitchRow(Icons.Rounded.Animation, "Moving background", "Slowly drifting colour glow. Turn off to save a little battery", motion, onChange = Settings::setMotion)
                 if (Build.VERSION.SDK_INT >= 31) {
-                    Spacer(Modifier.height(6.dp))
                     SwitchRow(Icons.Rounded.ColorLens, "Match my wallpaper", "Use Material You accent colours with the theme's backdrop", dynamic, onChange = Settings::setDynamicColor)
                 }
             }

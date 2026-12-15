@@ -35,7 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import app.openlane.vpn.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -154,7 +154,7 @@ fun ProxyScreen(onBack: () -> Unit) {
                         if (t != ProxyType.OFF && host.isEmpty()) focusAsk++
                         if (t == ProxyType.OFF && saved.enabled) {
                             Settings.setProxy(saved.copy(type = ProxyType.OFF))
-                            Toast.makeText(ctx, "Proxy turned off", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, app.openlane.vpn.data.I18n.tr("Proxy turned off"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     label = { Text(t.label) },
@@ -257,7 +257,7 @@ fun ProxyScreen(onBack: () -> Unit) {
                             Settings.setProxy(d)
                             Toast.makeText(
                                 ctx,
-                                if (status.isActive) "Proxy saved. It's used from the next connection." else "Proxy saved and turned on",
+                                app.openlane.vpn.data.I18n.tr(if (status.isActive) "Proxy saved. It's used from the next connection." else "Proxy saved and turned on"),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         },

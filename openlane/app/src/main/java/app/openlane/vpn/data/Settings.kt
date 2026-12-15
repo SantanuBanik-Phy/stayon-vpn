@@ -94,6 +94,15 @@ object Settings {
     private val _allowLan = flow(false); val allowLan: StateFlow<Boolean> = _allowLan.asStateFlow()
     private val _style = flow(ThemeStyle.AURORA); val style: StateFlow<ThemeStyle> = _style.asStateFlow()
     private val _proxy = flow(ProxyConfig.NONE); val proxy: StateFlow<ProxyConfig> = _proxy.asStateFlow()
+    /** Frosted see-through cards. Off = solid cards. */
+    private val _glassOn = flow(true); val glassOn: StateFlow<Boolean> = _glassOn.asStateFlow()
+    /** 0 = most see-through, 1 = solid. */
+    private val _glassOpacity = flow(0.15f); val glassOpacity: StateFlow<Float> = _glassOpacity.asStateFlow()
+    /** Slowly moving colour glow behind the screens. */
+    private val _motion = flow(true); val motion: StateFlow<Boolean> = _motion.asStateFlow()
+    private val _language = flow(AppLanguage.AUTO); val language: StateFlow<AppLanguage> = _language.asStateFlow()
+    /** Country shown in the home screen's server list. */
+    private val _homeCountry = flow("IN"); val homeCountry: StateFlow<String> = _homeCountry.asStateFlow()
     private val _dynamicColor = flow(false); val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     private val _lastTarget = flow<String?>(null); val lastTarget: StateFlow<String?> = _lastTarget.asStateFlow()
     private val _onboarded = flow(false); val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
@@ -121,6 +130,12 @@ object Settings {
         _allowLan.value = prefs.getBoolean("allow_lan", false)
         _style.value = prefs.getString("style", null)?.let { enumOr(it, ThemeStyle.AURORA) }
             ?: when (prefs.getString("theme", null)) { "LIGHT" -> ThemeStyle.FROST; "SYSTEM" -> ThemeStyle.SYSTEM; else -> ThemeStyle.AURORA }
+        _language.value = enumOr(prefs.getString("language", null), AppLanguage.AUTO)
+        I18n.lang = _language.value
+        _glassOn.value = prefs.getBoolean("glass_on", true)
+        _glassOpacity.value = prefs.getFloat("glass_opacity", 0.15f)
+        _motion.value = prefs.getBoolean("motion", true)
+        _homeCountry.value = prefs.getString("home_country", "IN") ?: "IN"
         _proxy.value = ProxyConfig(
             enumOr(prefs.getString("proxy_type", null), ProxyType.OFF),
             prefs.getString("proxy_host", "") ?: "", prefs.getInt("proxy_port", 0),
@@ -163,6 +178,11 @@ object Settings {
     fun setAutoTarget(v: AutoTarget) { _autoTarget.value = v; prefs.edit().putString("auto_target", v.name).apply() }
     fun setProtoPref(v: ProtoPref) { _protoPref.value = v; prefs.edit().putString("proto", v.name).apply() }
     fun setAllowLan(v: Boolean) { _allowLan.value = v; prefs.edit().putBoolean("allow_lan", v).apply() }
+    fun setLanguage(v: AppLanguage) { _language.value = v; I18n.lang = v; prefs.edit().putString("language", v.name).apply() }
+    fun setGlassOn(v: Boolean) { _glassOn.value = v; prefs.edit().putBoolean("glass_on", v).apply() }
+    fun setGlassOpacity(v: Float) { _glassOpacity.value = v.coerceIn(0f, 1f); prefs.edit().putFloat("glass_opacity", _glassOpacity.value).apply() }
+    fun setMotion(v: Boolean) { _motion.value = v; prefs.edit().putBoolean("motion", v).apply() }
+    fun setHomeCountry(v: String) { _homeCountry.value = v; prefs.edit().putString("home_country", v).apply() }
     fun setStyle(v: ThemeStyle) { _style.value = v; prefs.edit().putString("style", v.name).apply() }
     fun setProxy(v: ProxyConfig) {
         _proxy.value = v

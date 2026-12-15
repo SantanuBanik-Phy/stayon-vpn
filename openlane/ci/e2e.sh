@@ -128,6 +128,22 @@ tap_text "Frost"; sleep 3; shot 11-settings-frost
 tap_text "Neon"; sleep 3; shot 12-settings-neon
 tap_text "Aurora"; sleep 2
 
+# ---- Language, glass and the India list on the home screen ----
+tap_text "Settings"; sleep 2
+tap_text "বাংলা"; sleep 3; shot 16-settings-bangla
+tap_text "ভিপিএন"; sleep 4; shot 17-home-bangla
+adb shell input swipe 540 1800 540 700 900; sleep 2; shot 18-home-bangla-servers
+adb shell input swipe 540 700 540 1800 900; sleep 1
+tap_text "সেটিংস"; sleep 2
+tap_text "English"; sleep 2
+tap_scroll "Glass effect"; sleep 2; shot 19-settings-glass-off
+tap_text "Glass effect"; sleep 1
+tap_text "VPN"; sleep 3
+adb shell input swipe 540 1800 540 700 900; sleep 3; shot 20-home-fastest-india
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb shell cat /sdcard/ui.xml | grep -o 'text="Fastest in[^"]*"\|text="[0-9]* online[^"]*"' | head -3 > "$OUT/home-india.txt"
+adb shell input swipe 540 700 540 1800 900; sleep 1
+
 # ---- Proxy: test and connect through a real HTTP proxy, then a SOCKS5 one (both need a login) ----
 proxy_connect() {  # $1 = label, $2 = chip text, $3 = link
   # Open the proxy screen directly (the same request a launcher shortcut makes).
@@ -181,6 +197,7 @@ mv -f "$OUT/ui.xml" "$OUT/last-ui.xml" 2>/dev/null || true
   echo "next_server_reconnected=$next_ok"
   echo "paused=$paused resumed=$resume_ok"
   cat "$OUT/proxy-test.txt" 2>/dev/null
+  cat "$OUT/home-india.txt" 2>/dev/null
   grep "tunnel IP\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS" "$OUT/openlane-log.txt"
 } | tee "$OUT/summary.txt"
 

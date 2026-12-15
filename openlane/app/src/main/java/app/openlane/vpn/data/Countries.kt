@@ -13,12 +13,17 @@ object Countries {
 
     fun name(code: String, fallback: String = code): String {
         if (code.length != 2) return fallback
-        val n = Locale("", code.uppercase(Locale.ROOT)).getDisplayCountry(Locale.getDefault())
+        val n = Locale("", code.uppercase(Locale.ROOT)).getDisplayCountry(I18n.locale())
         return if (n.isNullOrBlank() || n.equals(code, ignoreCase = true)) fallback else n
     }
 
     private val SHORT = mapOf("US" to "USA", "GB" to "UK", "AE" to "UAE", "KR" to "S. Korea", "RU" to "Russia", "HK" to "Hong Kong")
 
+    private val SHORT_BN = mapOf("US" to "যুক্তরাষ্ট্র", "GB" to "যুক্তরাজ্য", "AE" to "আমিরাত", "KR" to "দ. কোরিয়া", "HK" to "হংকং")
+
     /** Short name for small tiles. */
-    fun shortName(code: String): String = SHORT[code.uppercase(Locale.ROOT)] ?: name(code)
+    fun shortName(code: String): String {
+        val cc = code.uppercase(Locale.ROOT)
+        return (if (I18n.isBangla) SHORT_BN[cc] else SHORT[cc]) ?: name(code)
+    }
 }

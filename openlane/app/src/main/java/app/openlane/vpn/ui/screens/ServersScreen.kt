@@ -43,7 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import app.openlane.vpn.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -142,7 +142,7 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
                     Sort.PING -> list.sortedBy { ping(it) ?: 9999 }
                     Sort.SPEED -> list.sortedByDescending { it.speedBps }
                 }
-                CountryGroup(cc, list.first().countryName, list.first().flag, sorted,
+                CountryGroup(cc, Countries.name(cc, list.first().countryName), list.first().flag, sorted,
                     list.mapNotNull { ping(it) }.minOrNull(), list.maxOf { it.speedMbps })
             }
             .let { gs ->

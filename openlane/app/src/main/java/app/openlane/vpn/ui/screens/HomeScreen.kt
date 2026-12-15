@@ -51,7 +51,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import app.openlane.vpn.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -187,7 +187,10 @@ fun HomeScreen(onConnect: (Target) -> Unit, openServers: () -> Unit) {
             Spacer(Modifier.height(16.dp))
         } else {
             QuickConnect(favorites, servers.map { it.countryCode }.toSet(), onConnect)
+            Spacer(Modifier.height(18.dp))
         }
+
+        FastestServers(onConnect)
 
         Text(
             "No ads · No account · No time limits",
@@ -334,19 +337,19 @@ private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
 @Composable
 private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit) {
     val live by ServerRepository.livePing.collectAsState()
+    val places by app.openlane.vpn.data.Geo.places.collectAsState()
     val server = st.server?.takeIf { st.isActive }
     val (flag, title, sub) = when {
         server != null -> Triple(
             server.flag,
-            server.countryName.ifBlank { server.name },
+            if (server.custom) server.name else Countries.name(server.countryCode, server.countryName.ifBlank { server.name }),
             buildString {
-                append(server.shortName); append(" · "); append(server.proto.name)
-                (live[server.id] ?: server.pingMs.takeIf { it > 0 })?.let { append(" · $it ms") }
+                append(places[server.ip]?.label?.takeIf { it.isNotBlank() } ?: server.shortName); append(" · "); append(server.proto.name)
             },
         )
         selected is Target.Country -> Triple(Countries.flag(selected.code), Countries.name(selected.code), "Best server in this country")
         selected is Target.Single -> ServerRepository.find(selected.serverId)?.let { s ->
-            Triple(s.flag, s.countryName.ifBlank { s.name }, s.shortName)
+            Triple(s.flag, if (s.custom) s.name else Countries.name(s.countryCode, s.countryName.ifBlank { s.name }), s.shortName)
         } ?: Triple("⚡", "Fastest location", "Picked by speed, ping and load")
         else -> Triple("⚡", "Fastest location", "Picked by speed, ping and load")
     }
@@ -360,8 +363,13 @@ private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Icon(Icons.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary)
+            if (server != null) {
+                PingPill(live[server.id] ?: server.pingMs.takeIf { it > 0 })
+                Spacer(Modifier.width(6.dp))
+            } else {
+                Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            Icon(Icons.Rounded.KeyboardArrowRight, "Change location", tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -449,12 +457,16 @@ private fun QuickConnect(favorites: Set<String>, available: Set<String>, onConne
     val ctx = LocalContext.current
     val servers by ServerRepository.vpnGate.collectAsState()
     val counts = remember(servers) { servers.groupingBy { it.countryCode }.eachCount() }
+    val live by ServerRepository.livePing.collectAsState()
+    val bestPing = remember(servers, live) {
+        servers.mapNotNull { s -> live[s.id]?.let { s.countryCode to it } }.groupBy({ it.first }, { it.second }).mapValues { it.value.min() }
+    }
     val favCountries = favorites.filter { it.startsWith("country:") }.map { it.removePrefix("country:") }
     val popular = counts.entries.sortedByDescending { it.value }.map { it.key }
     val show = (ServerRepository.FEATURED.take(4) + favCountries + ServerRepository.FEATURED.drop(4) + popular).distinct().take(14)
     Text("Top locations", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        LocationTile("⚡", "Fastest", "Best right now", true, false) { onConnect(Target.Best) }
+        LocationTile("⚡", "Fastest", "Best right now", true, false, bestPing.values.minOrNull()) { onConnect(Target.Best) }
         show.forEach { cc ->
             val n = counts[cc] ?: 0
             val on = cc in available && n > 0
@@ -465,7 +477,7 @@ private fun QuickConnect(favorites: Set<String>, available: Set<String>, onConne
                     cc in watch -> "Offline · alert on"
                     else -> "Offline now"
                 },
-                on, cc in favCountries,
+                on, cc in favCountries, bestPing[cc],
             ) {
                 if (on) onConnect(Target.Country(cc)) else {
                     Settings.toggleWatch(cc)
@@ -479,7 +491,7 @@ private fun QuickConnect(favorites: Set<String>, available: Set<String>, onConne
 }
 
 @Composable
-private fun LocationTile(flag: String, name: String, sub: String, on: Boolean, fav: Boolean, onClick: () -> Unit) {
+private fun LocationTile(flag: String, name: String, sub: String, on: Boolean, fav: Boolean, ping: Int? = null, onClick: () -> Unit) {
     Column(
         Modifier.width(112.dp).glass(androidx.compose.foundation.shape.RoundedCornerShape(22.dp), strong = on)
             .clickable(onClick = onClick).padding(12.dp),
@@ -495,6 +507,13 @@ private fun LocationTile(flag: String, name: String, sub: String, on: Boolean, f
             color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(sub, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SignalBars(if (on) ping else null)
+            Spacer(Modifier.width(6.dp))
+            Text(if (on && ping != null) "$ping ms" else if (on) "– ms" else "offline", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = pingColor(if (on) ping else null))
+        }
     }
 }
 

@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,15 +45,29 @@ import androidx.compose.ui.unit.dp
 import app.openlane.vpn.ui.theme.Amber
 import app.openlane.vpn.ui.theme.Coral
 import app.openlane.vpn.ui.theme.LocalPalette
+import app.openlane.vpn.data.Settings
 import app.openlane.vpn.ui.theme.isDarkUi
 import app.openlane.vpn.vpn.Phase
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Frosted-glass surface: translucent fill, light edge, soft shadow. Looks best over [AuroraBackground]. */
+/**
+ * Frosted-glass surface: translucent fill, light edge, soft shadow. Looks best over [AuroraBackground].
+ * Settings can make it more solid (transparency slider) or turn glass off for plain solid cards.
+ */
 @Composable
 fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), strong: Boolean = false): Modifier {
     val dark = isDarkUi()
+    val on by Settings.glassOn.collectAsState()
+    val opacity by Settings.glassOpacity.collectAsState()
+    val solid = if (strong) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+    if (!on) {
+        return this
+            .shadow(if (dark) 0.dp else 6.dp, shape, ambientColor = Color(0x223557D6), spotColor = Color(0x223557D6))
+            .clip(shape)
+            .background(solid)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+    }
     val fill = if (dark) {
         Brush.verticalGradient(listOf(Color.White.copy(alpha = if (strong) 0.16f else 0.11f), Color.White.copy(alpha = if (strong) 0.08f else 0.045f)))
     } else {
@@ -65,6 +81,7 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), strong: Boolean = f
     return this
         .shadow(if (dark) 0.dp else 10.dp, shape, ambientColor = Color(0x223557D6), spotColor = Color(0x223557D6))
         .clip(shape)
+        .then(if (opacity > 0.01f) Modifier.background(solid.copy(alpha = (opacity * 0.95f).coerceIn(0f, 0.95f))) else Modifier)
         .background(fill)
         .border(1.dp, edge, shape)
 }
@@ -88,12 +105,22 @@ fun AuroraBackground(phase: Phase, modifier: Modifier = Modifier) {
     val b0 by animateColorAsState(p.base[0], tween(700), label = "b0")
     val b1 by animateColorAsState(p.base[1], tween(700), label = "b1")
     val b2 by animateColorAsState(p.base[2], tween(700), label = "b2")
-    val inf = rememberInfiniteTransition(label = "aurora")
-    val t by inf.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(22_000, easing = LinearEasing)), label = "drift")
-    val breathe by inf.animateFloat(0.85f, 1.1f, infiniteRepeatable(tween(5_000), RepeatMode.Reverse), label = "breathe")
+    val motion by Settings.motion.collectAsState()
+    val tState: State<Float>
+    val breatheState: State<Float>
+    if (motion) {
+        val inf = rememberInfiniteTransition(label = "aurora")
+        tState = inf.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(22_000, easing = LinearEasing)), label = "drift")
+        breatheState = inf.animateFloat(0.85f, 1.1f, infiniteRepeatable(tween(5_000), RepeatMode.Reverse), label = "breathe")
+    } else {
+        tState = remember { mutableFloatStateOf(0.9f) }
+        breatheState = remember { mutableFloatStateOf(1f) }
+    }
     val a = p.glowAlpha
 
     Canvas(modifier.fillMaxSize()) {
+        val t = tState.value
+        val breathe = breatheState.value
         drawRect(Brush.verticalGradient(listOf(b0, b1, b2)))
         val w = size.width
         val h = size.height
