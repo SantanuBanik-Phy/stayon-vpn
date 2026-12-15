@@ -26,13 +26,9 @@ jobs:
           sparse-checkout: openlane/tools
       - name: Collect
         run: |
-          curl -sSfL -o prev.csv https://github.com/${{ github.repository }}/releases/download/openlane-stable/servers.csv || true
+          curl -sSfL -o prev.csv https://github.com/${{ github.repository }}/releases/download/openlane-v1.0.8/servers.csv || true
           python3 openlane/tools/collect_servers.py prev.csv servers.csv 3
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view openlane-stable --repo ${{ github.repository }} >/dev/null 2>&1 || \
-            gh release create openlane-stable --repo ${{ github.repository }} --target ${{ github.sha }} --latest=false \
-              --title "Openlane VPN" --notes "Newest Openlane VPN. Download the OpenlaneVPN APK below and install it. The app also updates itself from here."
-          gh release upload openlane-stable servers.csv --clobber --repo ${{ github.repository }}
+        run: gh release upload openlane-v1.0.8 servers.csv --clobber --repo ${{ github.repository }}

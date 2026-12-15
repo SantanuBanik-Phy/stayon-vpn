@@ -3,7 +3,7 @@ name: Openlane VPN build
 on:
   push:
     branches: ['claude/**']
-    paths: ['openlane/**', '!openlane/release/**', '!openlane/tools/**', '.github/workflows/openlane.yml']
+    paths: ['openlane/**', '!openlane/release/**', '!openlane/tools/**', '!openlane/ci/diag.txt', '.github/workflows/openlane.yml']
   workflow_dispatch:
 
 permissions:
@@ -11,6 +11,8 @@ permissions:
 
 env:
   ICS_REF: v0.7.69
+  # Existing release used to pass CI outputs (unsigned APK, e2e results) out of the build.
+  DROPBOX: openlane-v1.0.7
 
 jobs:
   native:
@@ -111,14 +113,12 @@ jobs:
           name: e2e-apk
           path: e2e-apk
 
-      - name: Publish pre-release
+      - name: Hand the build to the drop box release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.meta.outputs.tag }}" dist/* \
-            --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-            --title "Openlane VPN 1.0.${{ github.run_number }}" \
-            --notes "Automated build of Openlane VPN from ${{ github.ref_name }} (${{ github.sha }}). Openlane-debug.apk installs directly; the release APK is signed separately."
+          echo "version=1.1.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
+          gh release upload "$DROPBOX" dist/* --repo "${{ github.repository }}" --clobber
 
   e2e:
     name: Emulator test (real connection)
@@ -157,4 +157,4 @@ jobs:
         run: |
           ls -la e2e || exit 0
           cd e2e && for f in *; do mv "$f" "e2e-$f"; done && cd ..
-          gh release upload "${{ needs.app.outputs.tag }}" e2e/* --repo "${{ github.repository }}" --clobber
+          gh release upload "$DROPBOX" e2e/* --repo "${{ github.repository }}" --clobber

@@ -31,7 +31,7 @@ object ServerRepository {
         "https://www.vpngate.net/api/iphone/",
         "http://www.vpngate.net/api/iphone/",
     )
-    const val COLLECTOR_URL = "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-stable/servers.csv"
+    const val COLLECTOR_URL = "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/servers.csv"
     private const val MAX_AGE_MS = 30 * 60 * 1000L
     private const val KEEP_MS = 36 * 3600 * 1000L
 

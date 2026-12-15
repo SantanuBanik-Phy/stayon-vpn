@@ -24,7 +24,7 @@ import java.security.MessageDigest
  */
 object Updater {
     private val FEEDS = listOf(
-        "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-stable/update.json",
+        "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/update.json",
         "https://raw.githubusercontent.com/SantanuBanik-Phy/stayon-vpn/claude/project-thread-la9p65/openlane/release/update.json",
     )
     private const val CHECK_EVERY_MS = 6 * 3600 * 1000L
