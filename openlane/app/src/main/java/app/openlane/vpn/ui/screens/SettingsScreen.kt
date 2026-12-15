@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,12 +61,14 @@ import app.openlane.vpn.data.ProtoPref
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.SplitMode
 import app.openlane.vpn.data.ThemeMode
+import app.openlane.vpn.data.Updater
 import app.openlane.vpn.ui.AppCard
 import app.openlane.vpn.ui.RadioRow
 import app.openlane.vpn.ui.SectionTitle
 import app.openlane.vpn.ui.SettingRow
 import app.openlane.vpn.ui.SwitchRow
 import app.openlane.vpn.vpn.VpnController
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
@@ -199,6 +203,37 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
             }
         }
 
+        SectionTitle("App updates")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                val up by Updater.state.collectAsState()
+                val autoUp by Settings.autoUpdate.collectAsState()
+                val scope = rememberCoroutineScope()
+                val line = when (val u = up) {
+                    Updater.State.Checking -> "Checking…"
+                    Updater.State.UpToDate -> "You have the newest version"
+                    is Updater.State.Available -> "Version ${u.info.versionName} is available"
+                    is Updater.State.Downloading -> "Downloading ${u.info.versionName}… ${(u.progress * 100).toInt()}%"
+                    is Updater.State.Ready -> "Version ${u.info.versionName} downloaded, ready to install"
+                    is Updater.State.Failed -> u.message
+                    Updater.State.Idle -> "Tap to check now"
+                }
+                SettingRow(Icons.Rounded.SystemUpdate, "Openlane ${Updater.currentVersion}", line, onClick = {
+                    when (val u = up) {
+                        is Updater.State.Available -> scope.launch { Updater.downloadAndInstall(ctx, u.info) }
+                        is Updater.State.Ready -> Updater.install(ctx, u.file)
+                        is Updater.State.Downloading, Updater.State.Checking -> Unit
+                        else -> {
+                            Settings.setSkipVersion(0)
+                            scope.launch { Updater.check(force = true) }
+                        }
+                    }
+                })
+                SwitchRow(Icons.Rounded.Autorenew, "Check for updates automatically", "Looks for a new version when you open the app", autoUp,
+                    onChange = Settings::setAutoUpdate)
+            }
+        }
+
         SectionTitle("Help & about")
         AppCard {
             Column(Modifier.padding(vertical = 6.dp)) {
@@ -212,7 +247,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
                 SettingRow(Icons.Rounded.Favorite, "Credits",
                     "Free servers by the VPN Gate project (University of Tsukuba) and its volunteers. Tunnel engine: OpenVPN 2.7 (GPLv2), built with the ics-openvpn sources.")
                 SettingRow(Icons.Rounded.Autorenew, "About free servers",
-                    "Volunteer servers can see your traffic like any ISP would, and VPN Gate keeps connection logs. Use HTTPS sites, and import your own server for sensitive use.")
+                    "Volunteer servers can see your traffic like any ISP would, and VPN Gate keeps connection logs. Use HTTPS sites, and import your own server for sensitive use. Openlane remembers every free server it has seen in the last day and a half, so more countries show up than in the official list.")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     TextButton(onClick = { open(ctx, "https://www.vpngate.net/en/about_overview.aspx") }) { Text("VPN Gate") }
                     TextButton(onClick = { open(ctx, "https://openvpn.net/community/") }) { Text("OpenVPN") }

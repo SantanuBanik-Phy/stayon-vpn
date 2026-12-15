@@ -62,6 +62,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.sp
+import app.openlane.vpn.data.Countries
+import app.openlane.vpn.ui.glass
 import app.openlane.vpn.data.CustomProfiles
 import app.openlane.vpn.data.Proto
 import app.openlane.vpn.data.Server
@@ -194,6 +200,24 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
 
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
+                val watch by Settings.watch.collectAsState()
+                val counts = remember(servers) { servers.groupingBy { it.countryCode }.eachCount() }
+                Text("Most wanted", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ServerRepository.FEATURED.take(4).forEach { cc ->
+                        val n = counts[cc] ?: 0
+                        WantedTile(cc, n, cc in watch, Modifier.weight(1f)) {
+                            if (n > 0) onConnect(Target.Country(cc)) else Settings.toggleWatch(cc)
+                        }
+                    }
+                }
+                if (ServerRepository.FEATURED.take(4).any { (counts[it] ?: 0) == 0 }) {
+                    Text("Free servers come and go during the day. Tap an offline country to get an alert when one comes online.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+                }
+            }
+            item {
                 AppCard(onClick = { onConnect(Target.Best) }) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(Icons.Rounded.Bolt, Mint, 44)
@@ -298,6 +322,27 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
 }
 
 @Composable
+private fun WantedTile(cc: String, count: Int, watched: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val on = count > 0
+    Column(
+        modifier.glass(RoundedCornerShape(20.dp), strong = on).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(Countries.flag(cc), fontSize = 26.sp, modifier = Modifier.alpha(if (on) 1f else 0.45f))
+        Text(Countries.shortName(cc), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!on) {
+                Icon(if (watched) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone, null,
+                    Modifier.size(12.dp), tint = if (watched) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(if (on) "$count online" else if (watched) "Alert on" else "Offline",
+                style = MaterialTheme.typography.labelSmall, color = if (on) Mint else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 private fun ServerRow(s: Server, ping: Int?, fav: Boolean, onClick: () -> Unit, onStar: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -313,6 +358,7 @@ private fun ServerRow(s: Server, ping: Int?, fav: Boolean, onClick: () -> Unit, 
                 append(" · ${s.sessions} users")
                 val days = s.uptimeMs / 86_400_000
                 if (days > 0) append(" · up ${days}d")
+                if (s.lastSeen > 0 && ping == null && System.currentTimeMillis() - s.lastSeen > 90 * 60_000L) append(" · seen ${Fmt.ago(s.lastSeen)}")
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onStar) {

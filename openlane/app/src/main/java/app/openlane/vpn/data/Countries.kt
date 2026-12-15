@@ -16,4 +16,9 @@ object Countries {
         val n = Locale("", code.uppercase(Locale.ROOT)).getDisplayCountry(Locale.getDefault())
         return if (n.isNullOrBlank() || n.equals(code, ignoreCase = true)) fallback else n
     }
+
+    private val SHORT = mapOf("US" to "USA", "GB" to "UK", "AE" to "UAE", "KR" to "S. Korea", "RU" to "Russia", "HK" to "Hong Kong")
+
+    /** Short name for small tiles. */
+    fun shortName(code: String): String = SHORT[code.uppercase(Locale.ROOT)] ?: name(code)
 }

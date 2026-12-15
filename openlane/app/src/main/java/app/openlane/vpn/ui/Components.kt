@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -34,13 +32,11 @@ import java.util.Locale
 
 @Composable
 fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    val shape = RoundedCornerShape(22.dp)
-    if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors) { content() }
-    } else {
-        Card(modifier = modifier.fillMaxWidth(), shape = shape, colors = colors) { content() }
-    }
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier.fillMaxWidth().glass(shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) { content() }
 }
 
 @Composable
@@ -65,7 +61,7 @@ fun IconBadge(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary
 @Composable
 fun FlagBubble(flag: String, size: Int = 44) {
     Box(
-        Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        Modifier.size(size.dp).glass(CircleShape, strong = true),
         contentAlignment = Alignment.Center,
     ) { Text(flag, fontSize = (size * 0.52).sp) }
 }

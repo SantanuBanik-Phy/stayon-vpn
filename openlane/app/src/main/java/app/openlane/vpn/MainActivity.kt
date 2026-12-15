@@ -8,7 +8,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.DisposableEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -16,6 +18,8 @@ import app.openlane.vpn.data.AutoTarget
 import app.openlane.vpn.data.ServerRepository
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.Target
+import app.openlane.vpn.data.Updater
+import app.openlane.vpn.ui.theme.isDarkUi
 import app.openlane.vpn.ui.AppRoot
 import app.openlane.vpn.ui.theme.OpenlaneTheme
 import app.openlane.vpn.vpn.VpnController
@@ -56,6 +60,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             OpenlaneTheme {
+                val dark = isDarkUi()
+                DisposableEffect(dark) {
+                    val t = android.graphics.Color.TRANSPARENT
+                    enableEdgeToEdge(
+                        statusBarStyle = if (dark) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t),
+                        navigationBarStyle = if (dark) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t),
+                    )
+                    onDispose { }
+                }
                 AppRoot(onConnect = ::requestConnect)
             }
         }
@@ -65,6 +78,7 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         lifecycleScope.launch { runCatching { ServerRepository.refreshIfStale() } }
+        if (Settings.autoUpdate.value) lifecycleScope.launch { runCatching { Updater.check() } }
         if (savedInstanceState == null && Settings.connectOnLaunch.value && !VpnController.status.value.isActive) {
             val target = when (Settings.autoTarget.value) {
                 AutoTarget.LAST -> Settings.lastTarget.value?.let { Target.decode(it) } ?: Target.Best

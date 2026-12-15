@@ -21,6 +21,8 @@ data class Server(
     val custom: Boolean = false,
     val username: String? = null,
     val password: String? = null,
+    /** When this server was last listed or confirmed alive (0 for imported profiles). */
+    val lastSeen: Long = 0,
 ) {
     val flag: String get() = Countries.flag(countryCode)
     val speedMbps: Double get() = speedBps / 1_000_000.0

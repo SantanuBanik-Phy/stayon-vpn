@@ -211,7 +211,9 @@ class OpenlaneVpnService : VpnService() {
                 VpnController.update { it.copy(detail = "Updating the free server list…") }
                 runCatching { ServerRepository.refreshIfStale() }
             }
-            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = 8)
+            val canProbe = heldTun == null && target !is Target.Single
+            // Test a wider set from the phone, then keep the 8 that answer fastest.
+            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (canProbe) 16 else 8)
             if (list.isEmpty()) {
                 fail(ServerRepository.error.value ?: "No servers available for this location right now.")
                 return
@@ -221,7 +223,7 @@ class OpenlaneVpnService : VpnService() {
                 VpnController.update { it.copy(detail = "Testing ${list.size} servers…") }
                 runCatching { ServerRepository.measurePing(list) }
                 val live = ServerRepository.livePing.value
-                list = list.sortedWith(compareBy<Server>({ live[it.id] == null }, { -ServerRepository.rank(it) }))
+                list = list.sortedWith(compareBy<Server>({ live[it.id] == null }, { -ServerRepository.rank(it) })).take(8)
             }
             var droppedAfterConnect = false
             for ((i, server) in list.withIndex()) {

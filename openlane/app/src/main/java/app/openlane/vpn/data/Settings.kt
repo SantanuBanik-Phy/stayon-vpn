@@ -41,10 +41,14 @@ object Settings {
     private val _autoTarget = flow(AutoTarget.LAST); val autoTarget: StateFlow<AutoTarget> = _autoTarget.asStateFlow()
     private val _protoPref = flow(ProtoPref.ANY); val protoPref: StateFlow<ProtoPref> = _protoPref.asStateFlow()
     private val _allowLan = flow(false); val allowLan: StateFlow<Boolean> = _allowLan.asStateFlow()
-    private val _theme = flow(ThemeMode.SYSTEM); val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+    private val _theme = flow(ThemeMode.DARK); val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
     private val _dynamicColor = flow(false); val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     private val _lastTarget = flow<String?>(null); val lastTarget: StateFlow<String?> = _lastTarget.asStateFlow()
     private val _onboarded = flow(false); val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
+    /** Countries to alert about when a free server comes online there. */
+    private val _watch = flow(setOf("IN", "GB", "BD")); val watch: StateFlow<Set<String>> = _watch.asStateFlow()
+    private val _autoUpdate = flow(true); val autoUpdate: StateFlow<Boolean> = _autoUpdate.asStateFlow()
+    private val _skipVersion = flow(0); val skipVersion: StateFlow<Int> = _skipVersion.asStateFlow()
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("openlane", Context.MODE_PRIVATE)
@@ -63,11 +67,21 @@ object Settings {
         _autoTarget.value = enumOr(prefs.getString("auto_target", null), AutoTarget.LAST)
         _protoPref.value = enumOr(prefs.getString("proto", null), ProtoPref.ANY)
         _allowLan.value = prefs.getBoolean("allow_lan", false)
-        _theme.value = enumOr(prefs.getString("theme", null), ThemeMode.SYSTEM)
+        _theme.value = enumOr(prefs.getString("theme", null), ThemeMode.DARK)
         _dynamicColor.value = prefs.getBoolean("dynamic_color", false)
         _lastTarget.value = prefs.getString("last_target", null)
         _onboarded.value = prefs.getBoolean("onboarded", false)
+        _watch.value = prefs.getStringSet("watch", null)?.toSet() ?: setOf("IN", "GB", "BD")
+        _autoUpdate.value = prefs.getBoolean("auto_update", true)
+        _skipVersion.value = prefs.getInt("skip_version", 0)
     }
+
+    fun toggleWatch(code: String) {
+        val v = if (code in _watch.value) _watch.value - code else _watch.value + code
+        _watch.value = v; prefs.edit().putStringSet("watch", v).apply()
+    }
+    fun setAutoUpdate(v: Boolean) { _autoUpdate.value = v; prefs.edit().putBoolean("auto_update", v).apply() }
+    fun setSkipVersion(v: Int) { _skipVersion.value = v; prefs.edit().putInt("skip_version", v).apply() }
 
     private inline fun <reified E : Enum<E>> enumOr(s: String?, d: E): E =
         runCatching { enumValueOf<E>(s ?: return d) }.getOrDefault(d)

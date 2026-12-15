@@ -3,7 +3,7 @@ name: Openlane VPN build
 on:
   push:
     branches: ['claude/**']
-    paths: ['openlane/**', '.github/workflows/openlane.yml']
+    paths: ['openlane/**', '!openlane/release/**', '!openlane/tools/**', '.github/workflows/openlane.yml']
   workflow_dispatch:
 
 permissions:

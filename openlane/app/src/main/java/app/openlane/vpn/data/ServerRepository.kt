@@ -22,16 +22,26 @@ import java.net.URL
 
 /**
  * Free servers come from VPN Gate (University of Tsukuba's volunteer network), via its public
- * server list. The list is cached on disk so the app still works when the list can't be fetched.
+ * server list. That list only shows about 100 servers at a time and rotates, so Openlane keeps
+ * every server it has seen in the last day and a half (most are still running), and also reads
+ * Openlane's own collector list, which gathers VPN Gate servers around the clock.
  */
 object ServerRepository {
     private val SOURCES = listOf(
         "https://www.vpngate.net/api/iphone/",
         "http://www.vpngate.net/api/iphone/",
     )
-    private const val MAX_AGE_MS = 45 * 60 * 1000L
+    const val COLLECTOR_URL = "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-stable/servers.csv"
+    private const val MAX_AGE_MS = 30 * 60 * 1000L
+    private const val KEEP_MS = 36 * 3600 * 1000L
+
+    /** Countries people ask for most; shown first even when no free server is online there. */
+    val FEATURED = listOf("IN", "US", "GB", "BD", "JP", "SG", "KR", "DE")
 
     private lateinit var cacheFile: File
+    private lateinit var legacyCache: File
+    /** id -> (lastSeen, raw CSV line). */
+    private val seen = HashMap<String, Pair<Long, String>>()
     private val mutex = Mutex()
 
     private val _vpnGate = MutableStateFlow<List<Server>>(emptyList())
@@ -50,15 +60,74 @@ object ServerRepository {
     /** Servers that failed recently are skipped by smart connect for a while. */
     private val badUntil = HashMap<String, Long>()
 
+    private lateinit var appContext: Context
+
     fun init(context: Context) {
-        cacheFile = File(context.filesDir, "vpngate.csv")
-        if (cacheFile.exists()) {
-            runCatching {
-                _vpnGate.value = parse(cacheFile.readText())
-                _updatedAt.value = cacheFile.lastModified()
+        appContext = context.applicationContext
+        cacheFile = File(context.filesDir, "servers-seen.csv")
+        legacyCache = File(context.filesDir, "vpngate.csv")
+        runCatching {
+            when {
+                cacheFile.exists() -> mergeText(cacheFile.readText(), 0L)
+                legacyCache.exists() -> mergeText(legacyCache.readText(), legacyCache.lastModified())
             }
+            publish()
+            _updatedAt.value = if (cacheFile.exists()) cacheFile.lastModified() else 0L
         }
     }
+
+    /** Adds lines from a VPN Gate CSV ("csv") or a collector list ("lastSeen|csv"). */
+    private fun mergeText(text: String, defaultSeen: Long): Int {
+        var n = 0
+        val cutoff = System.currentTimeMillis() - KEEP_MS
+        for (raw in text.lineSequence()) {
+            var line = raw.trim()
+            if (line.isEmpty() || line.startsWith("*") || line.startsWith("#")) continue
+            var at = defaultSeen
+            val bar = line.indexOf('|')
+            if (bar in 1..20 && line.indexOf(',') > bar) {
+                at = line.substring(0, bar).toLongOrNull() ?: defaultSeen
+                line = line.substring(bar + 1)
+            }
+            if (at in 1 until cutoff) continue
+            val srv = parseLine(line) ?: continue
+            val prev = seen[srv.id]
+            if (prev == null || prev.first < at) seen[srv.id] = at to line
+            n++
+        }
+        return n
+    }
+
+    private fun publish() {
+        val cutoff = System.currentTimeMillis() - KEEP_MS
+        seen.entries.removeAll { it.value.first in 1 until cutoff }
+        _vpnGate.value = seen.values.mapNotNull { (at, line) -> parseLine(line)?.copy(lastSeen = at) }.distinctBy { it.id }
+    }
+
+    private fun save() {
+        val sb = StringBuilder("# Openlane seen servers\n")
+        for ((at, line) in seen.values) sb.append(at).append('|').append(line).append('\n')
+        cacheFile.writeText(sb.toString())
+    }
+
+    private fun notifyAppeared(codes: List<String>) {
+        val names = codes.joinToString(", ") { "${Countries.flag(it)} ${Countries.name(it)}" }
+        val open = android.app.PendingIntent.getActivity(
+            appContext, 7, android.content.Intent(appContext, app.openlane.vpn.MainActivity::class.java),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = androidx.core.app.NotificationCompat.Builder(appContext, app.openlane.vpn.OpenlaneApp.CHANNEL_ALERTS)
+            .setSmallIcon(app.openlane.vpn.R.drawable.ic_tile)
+            .setContentTitle("Free server online: $names")
+            .setContentText("Open Openlane to connect while it's available.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { androidx.core.app.NotificationManagerCompat.from(appContext).notify(30, n) }
+    }
+
+    /** Servers in a country, live or remembered. */
+    fun countryCount(code: String): Int = _vpnGate.value.count { it.countryCode == code }
 
     fun all(): List<Server> = CustomProfiles.servers.value + _vpnGate.value
 
@@ -72,24 +141,37 @@ object ServerRepository {
         _loading.value = true
         _error.value = null
         try {
+            val now = System.currentTimeMillis()
+            var gotDirect = false
             var lastErr: Exception? = null
             for (src in SOURCES) {
                 try {
                     val text = withContext(Dispatchers.IO) { download(src) }
-                    val parsed = withContext(Dispatchers.Default) { parse(text) }
-                    if (parsed.isNotEmpty()) {
-                        withContext(Dispatchers.IO) { cacheFile.writeText(text) }
-                        _vpnGate.value = parsed
-                        _updatedAt.value = System.currentTimeMillis()
-                        return@withLock true
-                    }
+                    val added = withContext(Dispatchers.Default) { synchronized(seen) { mergeText(text, now) } }
+                    if (added > 0) { gotDirect = true; break }
                 } catch (e: Exception) {
                     lastErr = e
                 }
             }
+            // The collector list adds servers the official list isn't showing right now.
+            val gotCollector = try {
+                val text = withContext(Dispatchers.IO) { download(COLLECTOR_URL) }
+                withContext(Dispatchers.Default) { synchronized(seen) { mergeText(text, now - 30 * 60 * 1000L) } } > 0
+            } catch (e: Exception) {
+                false
+            }
+            val before = _vpnGate.value.map { it.countryCode }.toSet()
+            withContext(Dispatchers.Default) { synchronized(seen) { publish() } }
+            val appeared = Settings.watch.value.filter { it !in before && _vpnGate.value.any { s -> s.countryCode == it } }
+            if (appeared.isNotEmpty() && before.isNotEmpty()) notifyAppeared(appeared)
+            if (gotDirect || gotCollector) {
+                withContext(Dispatchers.IO) { runCatching { synchronized(seen) { save() } } }
+                _updatedAt.value = System.currentTimeMillis()
+                return@withLock true
+            }
             _error.value = if (_vpnGate.value.isEmpty())
                 "Couldn't load the free server list (${lastErr?.message ?: "no servers"}). Check your internet and try again."
-            else "Couldn't refresh the list, showing the last saved one."
+            else "Couldn't refresh the list, showing the servers seen earlier."
             false
         } finally {
             _loading.value = false
@@ -110,37 +192,40 @@ object ServerRepository {
         }
     }
 
-    fun parse(text: String): List<Server> {
-        val out = ArrayList<Server>()
-        for (raw in text.lineSequence()) {
-            val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("*") || line.startsWith("#")) continue
-            val f = line.split(',')
-            if (f.size < 15) continue
-            val b64 = f.last().trim()
-            if (b64.isEmpty()) continue
-            val config = runCatching { String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull() ?: continue
-            val (proto, port) = protoAndPort(config) ?: continue
-            val ip = f[1].trim()
-            val cc = f[6].trim().uppercase()
-            out += Server(
-                id = "vg:$ip:$port:${proto.name.lowercase()}",
-                name = f[0].trim(),
-                ip = ip,
-                port = port,
-                proto = proto,
-                countryCode = cc,
-                countryName = Countries.name(cc, f[5].trim()),
-                score = f[2].trim().toLongOrNull() ?: 0,
-                pingMs = f[3].trim().toIntOrNull() ?: 0,
-                speedBps = f[4].trim().toLongOrNull() ?: 0,
-                sessions = f[7].trim().toIntOrNull() ?: 0,
-                uptimeMs = f[8].trim().toLongOrNull() ?: 0,
-                operator = f.subList(12, f.size - 2).joinToString(",").trim(),
-                config = config,
-            )
-        }
-        return out.distinctBy { it.id }
+    fun parse(text: String): List<Server> =
+        text.lineSequence().mapNotNull { parseLine(it.trim().substringAfter('|')) }.distinctBy { it.id }.toList()
+
+    private val lineCache = HashMap<String, Server>()
+
+    fun parseLine(line: String): Server? {
+        if (line.isEmpty() || line.startsWith("*") || line.startsWith("#")) return null
+        synchronized(lineCache) { lineCache[line]?.let { return it } }
+        val f = line.split(',')
+        if (f.size < 15) return null
+        val b64 = f.last().trim()
+        if (b64.isEmpty()) return null
+        val config = runCatching { String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull() ?: return null
+        val (proto, port) = protoAndPort(config) ?: return null
+        val ip = f[1].trim()
+        val cc = f[6].trim().uppercase()
+        val srv = Server(
+            id = "vg:$ip:$port:${proto.name.lowercase()}",
+            name = f[0].trim(),
+            ip = ip,
+            port = port,
+            proto = proto,
+            countryCode = cc,
+            countryName = Countries.name(cc, f[5].trim()),
+            score = f[2].trim().toLongOrNull() ?: 0,
+            pingMs = f[3].trim().toIntOrNull() ?: 0,
+            speedBps = f[4].trim().toLongOrNull() ?: 0,
+            sessions = f[7].trim().toIntOrNull() ?: 0,
+            uptimeMs = f[8].trim().toLongOrNull() ?: 0,
+            operator = f.subList(12, f.size - 2).joinToString(",").trim(),
+            config = config,
+        )
+        synchronized(lineCache) { if (lineCache.size < 4000) lineCache[line] = srv }
+        return srv
     }
 
     private val REMOTE = Regex("""(?m)^\s*remote\s+(\S+)\s+(\d+)(?:\s+(\w+))?""")
@@ -166,7 +251,14 @@ object ServerRepository {
         val ping = _livePing.value[s.id] ?: s.pingMs.takeIf { it > 0 } ?: 150
         val mbps = s.speedMbps.coerceIn(0.0, 500.0)
         val load = s.sessions.coerceAtMost(500)
-        return mbps * 2.0 - ping * 0.6 - load * 0.15 + (s.score / 200_000.0).coerceAtMost(60.0)
+        val ageH = if (s.lastSeen > 0) (System.currentTimeMillis() - s.lastSeen) / 3_600_000.0 else 0.0
+        val stale = when {
+            _livePing.value.containsKey(s.id) -> 0.0 // answered from this phone just now
+            ageH < 1.5 -> 0.0
+            ageH < 6 -> 25.0
+            else -> 50.0
+        }
+        return mbps * 2.0 - ping * 0.6 - load * 0.15 + (s.score / 200_000.0).coerceAtMost(60.0) - stale
     }
 
     fun candidates(target: Target, proto: ProtoPref, max: Int = 6): List<Server> {

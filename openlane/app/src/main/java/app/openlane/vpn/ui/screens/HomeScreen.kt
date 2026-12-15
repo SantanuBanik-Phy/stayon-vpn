@@ -78,6 +78,11 @@ import app.openlane.vpn.data.ServerRepository
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.Target
 import app.openlane.vpn.ui.AppCard
+import app.openlane.vpn.ui.glass
+import app.openlane.vpn.ui.theme.Violet
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
 import app.openlane.vpn.ui.FlagBubble
 import app.openlane.vpn.ui.Fmt
 import app.openlane.vpn.ui.IconBadge
@@ -197,7 +202,8 @@ private fun Header() {
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.Shield, null, tint = Color(0xFF0B1230), modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(10.dp))
-        Text("Openlane", style = MaterialTheme.typography.titleLarge)
+        Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
+            brush = Brush.linearGradient(listOf(Mint, Azure, Violet)), fontWeight = FontWeight.Bold))
         Spacer(Modifier.weight(1f))
         Pill("FREE", MaterialTheme.colorScheme.primary)
     }
@@ -243,11 +249,11 @@ private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
                 }
             }
             Box(
-                Modifier.size(140.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(
-                        if (st.phase == Phase.CONNECTED) listOf(Mint, Azure) else listOf(
-                            MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ))
+                Modifier.size(140.dp)
+                    .then(
+                        if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(listOf(Mint, Azure, Violet)))
+                        else Modifier.glass(CircleShape, strong = true)
+                    )
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggle),
                 contentAlignment = Alignment.Center,
             ) {
@@ -402,31 +408,63 @@ private fun TrafficGraph() {
 
 @Composable
 private fun QuickConnect(favorites: Set<String>, available: Set<String>, onConnect: (Target) -> Unit) {
+    val watch by Settings.watch.collectAsState()
+    val ctx = LocalContext.current
+    val servers by ServerRepository.vpnGate.collectAsState()
+    val counts = remember(servers) { servers.groupingBy { it.countryCode }.eachCount() }
     val favCountries = favorites.filter { it.startsWith("country:") }.map { it.removePrefix("country:") }
-    val popular = listOf("JP", "KR", "US", "TH", "VN", "RU", "GB", "DE", "IN", "SG").filter { it in available }
-    val show = (favCountries + popular).distinct().take(10)
-    if (show.isEmpty()) return
-    Text("Quick connect", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AssistChip(onClick = { onConnect(Target.Best) }, label = { Text("Fastest") },
-            leadingIcon = { Icon(Icons.Rounded.Bolt, null, Modifier.size(18.dp)) })
+    val popular = counts.entries.sortedByDescending { it.value }.map { it.key }
+    val show = (ServerRepository.FEATURED.take(4) + favCountries + ServerRepository.FEATURED.drop(4) + popular).distinct().take(14)
+    Text("Top locations", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LocationTile("⚡", "Fastest", "Best right now", true, false) { onConnect(Target.Best) }
         show.forEach { cc ->
-            val star: (@Composable () -> Unit)? =
-                if (cc in favCountries) { { Icon(Icons.Rounded.Star, null, Modifier.size(14.dp), tint = Amber) } } else null
-            AssistChip(
-                onClick = { onConnect(Target.Country(cc)) },
-                label = { Text("${Countries.flag(cc)}  ${Countries.name(cc)}") },
-                trailingIcon = star,
-                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            )
+            val n = counts[cc] ?: 0
+            val on = cc in available && n > 0
+            LocationTile(
+                Countries.flag(cc), Countries.shortName(cc),
+                when {
+                    on -> "$n server${if (n == 1) "" else "s"}"
+                    cc in watch -> "Offline · alert on"
+                    else -> "Offline now"
+                },
+                on, cc in favCountries,
+            ) {
+                if (on) onConnect(Target.Country(cc)) else {
+                    Settings.toggleWatch(cc)
+                    val msg = if (cc in Settings.watch.value) "We'll alert you when a free ${Countries.name(cc)} server is online."
+                        else "Alerts for ${Countries.name(cc)} turned off."
+                    android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun LocationTile(flag: String, name: String, sub: String, on: Boolean, fav: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(112.dp).glass(androidx.compose.foundation.shape.RoundedCornerShape(22.dp), strong = on)
+            .clickable(onClick = onClick).padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(flag, fontSize = 26.sp, modifier = Modifier.alpha(if (on) 1f else 0.45f))
+            Spacer(Modifier.weight(1f))
+            if (fav) Icon(Icons.Rounded.Star, null, Modifier.size(14.dp), tint = Amber)
+            else if (!on) Icon(Icons.Rounded.NotificationsNone, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(sub, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (on) Mint else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun Banner(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, title: String, text: String) {
     Row(
-        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.12f)).padding(12.dp),
+        Modifier.fillMaxWidth().glass(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = color)
