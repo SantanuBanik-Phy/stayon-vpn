@@ -226,7 +226,7 @@ for node in re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8", erro
     if 'checkable="true"' in node and 'checked="false"' in node:
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
         x1, y1, x2, y2 = map(int, b.groups())
-        if y1 > 500: print((x1 + x2) // 2, (y1 + y2) // 2); break
+        if y1 > 500 and x1 > 700: print((x1 + x2) // 2, (y1 + y2) // 2); break
 PY2
 )
 split_apps_listed=0; split_ticked=0
