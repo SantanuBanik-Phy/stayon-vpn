@@ -115,6 +115,7 @@ fun FastestServers(onConnect: (Target) -> Unit) {
     val places by Geo.places.collectAsState()
     val watch by Settings.watch.collectAsState()
     val st by VpnController.status.collectAsState()
+    val loading by ServerRepository.loading.collectAsState()
     val scope = rememberCoroutineScope()
     var pinging by remember { mutableStateOf(false) }
 
@@ -143,7 +144,8 @@ fun FastestServers(onConnect: (Target) -> Unit) {
                 Text("Fastest in ${Countries.flag(country)} ${Countries.shortName(country)}", style = MaterialTheme.typography.titleMedium)
                 val online = list.count { live[it.id] != null || System.currentTimeMillis() - it.lastSeen < 90 * 60_000L }
                 Text(
-                    if (list.isEmpty()) "No free server online right now"
+                    if (list.isEmpty() && (loading || all.isEmpty())) "Finding free servers…"
+                    else if (list.isEmpty()) "No free server online right now"
                     else "$online online · ${list.size} known · sorted by ping from your phone",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -161,7 +163,14 @@ fun FastestServers(onConnect: (Target) -> Unit) {
         }
 
         AppCard {
-            if (shown.isEmpty()) {
+            if (shown.isEmpty() && (loading || all.isEmpty())) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Loading the free server list…", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else if (shown.isEmpty()) {
                 val watched = country in watch
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

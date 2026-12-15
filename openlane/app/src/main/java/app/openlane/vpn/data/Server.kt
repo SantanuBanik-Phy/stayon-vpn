@@ -23,10 +23,17 @@ data class Server(
     val password: String? = null,
     /** When this server was last listed or confirmed alive (0 for imported profiles). */
     val lastSeen: Long = 0,
+    /** A Proton VPN free server (needs the person's own Proton login). */
+    val proton: Boolean = false,
+    val city: String = "",
 ) {
     val flag: String get() = Countries.flag(countryCode)
     val speedMbps: Double get() = speedBps / 1_000_000.0
-    val shortName: String get() = if (custom) name else name.removePrefix("public-vpn-").let { "Server $it" }
+    val shortName: String get() = when {
+        custom -> name
+        proton -> "Proton " + name.replace("-FREE", "")
+        else -> name.removePrefix("public-vpn-").let { "Server $it" }
+    }
 }
 
 /** What the user asked to connect to. */
@@ -34,16 +41,23 @@ sealed class Target {
     data object Best : Target()
     data class Country(val code: String) : Target()
     data class Single(val serverId: String) : Target()
+    /** Proton VPN free servers: fastest in [code], or fastest anywhere when null. */
+    data class Proton(val code: String?) : Target()
+
+    val isProton: Boolean get() = this is Proton || (this is Single && serverId.startsWith("pv:"))
 
     fun encode(): String = when (this) {
         Best -> "best"
         is Country -> "country:$code"
         is Single -> "server:$serverId"
+        is Proton -> if (code == null) "proton" else "proton:$code"
     }
 
     companion object {
         fun decode(s: String?): Target = when {
             s == null -> Best
+            s == "proton" -> Proton(null)
+            s.startsWith("proton:") -> Proton(s.removePrefix("proton:"))
             s.startsWith("country:") -> Country(s.removePrefix("country:"))
             s.startsWith("server:") -> Single(s.removePrefix("server:"))
             else -> Best

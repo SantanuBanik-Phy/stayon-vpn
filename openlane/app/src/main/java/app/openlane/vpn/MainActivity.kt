@@ -32,13 +32,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pendingTarget: Target? = null
+    private var pendingProxy = false
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val t = pendingTarget
+        val proxy = pendingProxy
         pendingTarget = null
-        if (res.resultCode == RESULT_OK && t != null) {
+        pendingProxy = false
+        if (res.resultCode == RESULT_OK && proxy) {
+            VpnController.startProxy(this)
+        } else if (res.resultCode == RESULT_OK && t != null) {
             VpnController.connect(this, t)
-        } else if (t != null) {
+        } else if (t != null || proxy) {
             Toast.makeText(this, "Openlane needs the VPN permission to protect you.", Toast.LENGTH_LONG).show()
         }
     }
@@ -57,6 +62,23 @@ class MainActivity : ComponentActivity() {
             vpnPermission.launch(intent)
         } else {
             VpnController.connect(this, target)
+        }
+    }
+
+    /** Proxy-only mode needs the same one-time VPN permission. */
+    fun requestProxy() {
+        val intent = try {
+            VpnService.prepare(this)
+        } catch (e: Exception) {
+            Toast.makeText(this, "VPN is not available: ${e.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (intent != null) {
+            pendingProxy = true
+            pendingTarget = null
+            vpnPermission.launch(intent)
+        } else {
+            VpnController.startProxy(this)
         }
     }
 
@@ -81,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     )
                     onDispose { }
                 }
-                AppRoot(onConnect = ::requestConnect)
+                AppRoot(onConnect = ::requestConnect, onProxy = ::requestProxy)
             }
         }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -90,8 +112,13 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         lifecycleScope.launch { runCatching { ServerRepository.refreshIfStale() } }
+        lifecycleScope.launch { runCatching { app.openlane.vpn.data.ProtonServers.refreshIfStale() } }
         if (Settings.autoUpdate.value) lifecycleScope.launch { runCatching { Updater.check() } }
-        if (savedInstanceState == null && Settings.connectOnLaunch.value && !VpnController.status.value.isActive) {
+        if (savedInstanceState == null && Settings.connectOnLaunch.value && !VpnController.status.value.isActive &&
+            Settings.homeMode.value == app.openlane.vpn.data.HomeMode.PROXY && Settings.proxy.value.enabled
+        ) {
+            requestProxy()
+        } else if (savedInstanceState == null && Settings.connectOnLaunch.value && !VpnController.status.value.isActive) {
             val target = when (Settings.autoTarget.value) {
                 AutoTarget.LAST -> Settings.lastTarget.value?.let { Target.decode(it) } ?: Target.Best
                 AutoTarget.BEST -> Target.Best

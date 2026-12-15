@@ -15,6 +15,10 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!Settings.connectOnBoot.value) return
         if (VpnService.prepare(context) != null) return
+        if (Settings.homeMode.value == app.openlane.vpn.data.HomeMode.PROXY && Settings.proxy.value.enabled) {
+            runCatching { VpnController.startProxy(context) }
+            return
+        }
         val target = when (Settings.autoTarget.value) {
             AutoTarget.LAST -> Settings.lastTarget.value?.let { Target.decode(it) } ?: Target.Best
             AutoTarget.BEST -> Target.Best

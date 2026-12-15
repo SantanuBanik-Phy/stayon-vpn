@@ -65,6 +65,10 @@ class QuickTileService : TileService() {
             }
             return
         }
+        if (Settings.homeMode.value == app.openlane.vpn.data.HomeMode.PROXY && Settings.proxy.value.enabled) {
+            VpnController.startProxy(this)
+            return
+        }
         val target = Settings.lastTarget.value?.let { Target.decode(it) } ?: Target.Best
         VpnController.connect(this, target)
     }

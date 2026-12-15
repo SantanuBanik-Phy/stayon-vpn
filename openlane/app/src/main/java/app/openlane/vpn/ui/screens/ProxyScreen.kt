@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ProxyScreen(onBack: () -> Unit) {
     val saved by Settings.proxy.collectAsState()
+    val viaProxy by Settings.vpnViaProxy.collectAsState()
     val status by VpnController.status.collectAsState()
     val ctx = LocalContext.current
     val focus = LocalFocusManager.current
@@ -127,7 +128,7 @@ fun ProxyScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Column(Modifier.weight(1f)) {
                 Text("Proxy", style = MaterialTheme.typography.titleLarge)
-                Text(if (saved.enabled) "On: ${saved.label}" else "Off", style = MaterialTheme.typography.bodySmall,
+                Text(if (saved.enabled) "Saved: ${saved.label}" else "Off", style = MaterialTheme.typography.bodySmall,
                     color = if (saved.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -137,8 +138,8 @@ fun ProxyScreen(onBack: () -> Unit) {
                 IconBadge(Icons.Rounded.Router, MaterialTheme.colorScheme.secondary, 44)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Send the VPN through an HTTP or SOCKS5 proxy. Handy when Wi-Fi, school, office or a mobile network blocks VPNs. " +
-                        "A proxy carries TCP only, so Openlane picks TCP servers while it's on.",
+                    "Save an HTTP or SOCKS5 proxy here. On Home, pick \"Proxy only\" to send every app through it without a VPN server. " +
+                        "You can also send the VPN itself through it, for networks that block VPNs.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -257,13 +258,21 @@ fun ProxyScreen(onBack: () -> Unit) {
                             Settings.setProxy(d)
                             Toast.makeText(
                                 ctx,
-                                app.openlane.vpn.data.I18n.tr(if (status.isActive) "Proxy saved. It's used from the next connection." else "Proxy saved and turned on"),
+                                app.openlane.vpn.data.I18n.tr(if (status.isActive) "Proxy saved. It's used from the next connection." else "Proxy saved. Start it from Home → Proxy only"),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         },
                         enabled = draft().enabled,
                         modifier = Modifier.weight(1f),
                     ) { Text("Save & use") }
+                }
+
+                app.openlane.vpn.ui.AppCard {
+                    app.openlane.vpn.ui.SwitchRow(
+                        Icons.Rounded.Router, "Send the VPN through this proxy too",
+                        "For networks that block VPNs. Only TCP servers can be used this way.",
+                        viaProxy, onChange = Settings::setVpnViaProxy,
+                    )
                 }
 
                 result?.let { r ->
@@ -287,7 +296,7 @@ fun ProxyScreen(onBack: () -> Unit) {
         }
 
         Text(
-            "Your proxy login stays on this phone. A proxy only sees encrypted VPN traffic, but it can see which VPN server you use. " +
+            "Your proxy login stays on this phone, encrypted. In proxy-only mode the proxy sees which sites you visit (not the content of HTTPS pages). " +
                 "Formats you can paste: host:port, user:pass@host:port, http://… or socks5://…",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),

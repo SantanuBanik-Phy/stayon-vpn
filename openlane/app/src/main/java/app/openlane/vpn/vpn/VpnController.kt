@@ -15,6 +15,9 @@ import java.util.Locale
 
 enum class Phase { IDLE, CONNECTING, CONNECTED, RECONNECTING, PAUSED, FAILED }
 
+/** VPN = through a VPN server (free or Proton). PROXY = the whole phone through the saved proxy, no VPN server. */
+enum class Mode { VPN, PROXY }
+
 data class ExitInfo(
     val ip: String,
     val countryCode: String,
@@ -43,6 +46,9 @@ data class VpnStatus(
     val error: String? = null,
     val pausedUntil: Long = 0,
     val blocking: Boolean = false,
+    val mode: Mode = Mode.VPN,
+    /** In proxy mode: "HTTP host:port" of the proxy in use. */
+    val proxyLabel: String = "",
 ) {
     val isActive: Boolean get() = phase == Phase.CONNECTING || phase == Phase.CONNECTED || phase == Phase.RECONNECTING || phase == Phase.PAUSED
 }
@@ -81,12 +87,18 @@ object VpnController {
     const val ACTION_NEXT = "app.openlane.vpn.NEXT"
     const val ACTION_PAUSE = "app.openlane.vpn.PAUSE"
     const val ACTION_RESUME = "app.openlane.vpn.RESUME"
+    const val ACTION_PROXY = "app.openlane.vpn.PROXY"
     const val EXTRA_TARGET = "target"
     const val EXTRA_MINUTES = "minutes"
 
     fun connect(context: Context, target: Target) {
         start(context, Intent(context, OpenlaneVpnService::class.java)
             .setAction(ACTION_CONNECT).putExtra(EXTRA_TARGET, target.encode()))
+    }
+
+    /** Proxy-only mode: sends every app through the saved proxy (no VPN server). */
+    fun startProxy(context: Context) {
+        start(context, Intent(context, OpenlaneVpnService::class.java).setAction(ACTION_PROXY))
     }
 
     fun disconnect(context: Context) {

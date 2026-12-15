@@ -196,12 +196,28 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
         val proxy by app.openlane.vpn.data.Settings.proxy.collectAsState()
-        if (proxy.enabled) {
+        val viaProxy by app.openlane.vpn.data.Settings.vpnViaProxy.collectAsState()
+        if (proxy.enabled && viaProxy) {
             Text("Proxy on (${proxy.label}): only TCP servers are used.", color = MaterialTheme.colorScheme.secondary,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
 
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                val protonCount by app.openlane.vpn.data.ProtonServers.servers.collectAsState()
+                AppCard(onClick = { app.openlane.vpn.ui.Nav.open.value = "proton" }) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("🟣", fontSize = 24.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Proton VPN free servers", style = MaterialTheme.typography.titleMedium)
+                            Text("${protonCount.size} servers in 10 countries incl. Singapore & Japan · your own free login",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("Open", style = MaterialTheme.typography.labelLarge, color = ProtonViolet)
+                    }
+                }
+            }
             item {
                 val watch by Settings.watch.collectAsState()
                 val counts = remember(servers) { servers.groupingBy { it.countryCode }.eachCount() }

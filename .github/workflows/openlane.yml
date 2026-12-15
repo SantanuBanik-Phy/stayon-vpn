@@ -11,6 +11,8 @@ permissions:
 
 env:
   ICS_REF: v0.7.69
+  # tun2socks engine for proxy-only mode (MIT): https://github.com/heiher/hev-socks5-tunnel
+  HEV_REF: '2.21.0'
   # Existing release used to pass CI outputs (unsigned APK, e2e results) out of the build.
   DROPBOX: openlane-v1.0.7
 
@@ -68,11 +70,49 @@ jobs:
           done
           ls -laR ../native-out
 
+      - name: Restore proxy engine cache
+        id: hevcache
+        uses: actions/cache@v4
+        with:
+          path: hev-out
+          key: hev-socks5-tunnel-${{ env.HEV_REF }}-v1
+
+      - name: Build hev-socks5-tunnel (proxy-only mode engine)
+        if: steps.hevcache.outputs.cache-hit != 'true'
+        run: |
+          set -euxo pipefail
+          mkdir -p hevbuild && cd hevbuild
+          git clone --branch "$HEV_REF" --depth 1 --recursive --shallow-submodules https://github.com/heiher/hev-socks5-tunnel jni \
+            || git clone --branch "$HEV_REF" --depth 1 --recursive https://github.com/heiher/hev-socks5-tunnel jni
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          # The JNI methods are registered on app.openlane.vpn.vpn.TProxy (see TProxy.kt).
+          build() {
+            "$NDK/ndk-build" -j"$(nproc)" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni/Android.mk NDK_APPLICATION_MK=jni/Application.mk \
+              APP_ABI="arm64-v8a armeabi-v7a x86_64" APP_PLATFORM="$1" APP_MODULES=hev-socks5-tunnel \
+              APP_CFLAGS="-O3 -DPKGNAME=app/openlane/vpn/vpn -DCLSNAME=TProxy"
+          }
+          build android-24 || { echo "android-24 build failed, trying android-29"; rm -rf obj libs; build android-29; }
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "../hev-out/$ABI"
+            cp "libs/$ABI/libhev-socks5-tunnel.so" "../hev-out/$ABI/"
+            "$STRIP" --strip-unneeded "../hev-out/$ABI/libhev-socks5-tunnel.so"
+          done
+          ls -laR ../hev-out
+
+      - name: Merge engines
+        run: |
+          set -eux
+          mkdir -p all-native
+          cp -r native-out/. all-native/
+          cp -r hev-out/. all-native/
+          ls -laR all-native
+
       - name: Upload engine
         uses: actions/upload-artifact@v4
         with:
           name: ovpn-native
-          path: native-out
+          path: all-native
 
   app:
     name: Build app
@@ -95,6 +135,11 @@ jobs:
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Bundle Proton's free server list (no secrets)
+        run: |
+          mkdir -p openlane/app/src/main/assets
+          python3 openlane/tools/proton_servers.py openlane/app/src/main/assets/proton.json
 
       - name: Build APKs
         working-directory: openlane
@@ -128,7 +173,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "version=1.3.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
+          echo "version=1.4.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
+          cp openlane/app/src/main/assets/proton.json dist/proton.json
           gh release upload "$DROPBOX" dist/* --repo "${{ github.repository }}" --clobber
 
   e2e:

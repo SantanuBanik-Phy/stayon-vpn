@@ -70,6 +70,10 @@ data class ProxyConfig(val type: ProxyType, val host: String, val port: Int, val
     }
 }
 enum class AutoTarget { LAST, BEST, FAVORITE }
+/** What the home screen's big button does: VPN (through a server) or Proxy only. */
+enum class HomeMode { VPN, PROXY }
+/** Which servers the VPN uses: Openlane's free volunteer servers, or Proton VPN free with your own login. */
+enum class VpnProvider { FREE, PROTON }
 
 /** All user settings, persisted in SharedPreferences and exposed as flows for the UI. */
 object Settings {
@@ -110,6 +114,10 @@ object Settings {
     private val _watch = flow(setOf("IN", "GB", "BD")); val watch: StateFlow<Set<String>> = _watch.asStateFlow()
     private val _autoUpdate = flow(true); val autoUpdate: StateFlow<Boolean> = _autoUpdate.asStateFlow()
     private val _skipVersion = flow(0); val skipVersion: StateFlow<Int> = _skipVersion.asStateFlow()
+    private val _homeMode = flow(HomeMode.VPN); val homeMode: StateFlow<HomeMode> = _homeMode.asStateFlow()
+    private val _provider = flow(VpnProvider.FREE); val provider: StateFlow<VpnProvider> = _provider.asStateFlow()
+    /** Also send VPN connections through the saved proxy (for networks that block VPNs). */
+    private val _vpnViaProxy = flow(false); val vpnViaProxy: StateFlow<Boolean> = _vpnViaProxy.asStateFlow()
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("openlane", Context.MODE_PRIVATE)
@@ -136,11 +144,19 @@ object Settings {
         _glassOpacity.value = prefs.getFloat("glass_opacity", 0.15f)
         _motion.value = prefs.getBoolean("motion", true)
         _homeCountry.value = prefs.getString("home_country", "IN") ?: "IN"
+        val storedPass = prefs.getString("proxy_pass", "") ?: ""
+        val pass = if (SecretBox.isSealed(storedPass)) SecretBox.open(storedPass) ?: "" else storedPass
         _proxy.value = ProxyConfig(
             enumOr(prefs.getString("proxy_type", null), ProxyType.OFF),
             prefs.getString("proxy_host", "") ?: "", prefs.getInt("proxy_port", 0),
-            prefs.getString("proxy_user", "") ?: "", prefs.getString("proxy_pass", "") ?: "",
+            prefs.getString("proxy_user", "") ?: "", pass,
         )
+        // Older versions kept the proxy password as plain text: encrypt it now.
+        if (storedPass.isNotEmpty() && !SecretBox.isSealed(storedPass)) setProxy(_proxy.value)
+        _homeMode.value = enumOr(prefs.getString("home_mode", null), HomeMode.VPN)
+        _provider.value = enumOr(prefs.getString("vpn_provider", null), VpnProvider.FREE)
+        // From 1.4 the proxy is its own mode on Home; sending the VPN through it is an extra option (off by default).
+        _vpnViaProxy.value = prefs.getBoolean("vpn_via_proxy", false)
         _dynamicColor.value = prefs.getBoolean("dynamic_color", false)
         _lastTarget.value = prefs.getString("last_target", null)
         _onboarded.value = prefs.getBoolean("onboarded", false)
@@ -186,9 +202,16 @@ object Settings {
     fun setStyle(v: ThemeStyle) { _style.value = v; prefs.edit().putString("style", v.name).apply() }
     fun setProxy(v: ProxyConfig) {
         _proxy.value = v
+        val pass = if (v.pass.isEmpty()) "" else SecretBox.seal(v.pass) ?: v.pass
         prefs.edit().putString("proxy_type", v.type.name).putString("proxy_host", v.host).putInt("proxy_port", v.port)
-            .putString("proxy_user", v.user).putString("proxy_pass", v.pass).apply()
+            .putString("proxy_user", v.user).putString("proxy_pass", pass).apply()
     }
+    fun setHomeMode(v: HomeMode) { _homeMode.value = v; prefs.edit().putString("home_mode", v.name).apply() }
+    fun setProvider(v: VpnProvider) { _provider.value = v; prefs.edit().putString("vpn_provider", v.name).apply() }
+    fun setVpnViaProxy(v: Boolean) { _vpnViaProxy.value = v; prefs.edit().putBoolean("vpn_via_proxy", v).apply() }
+
+    /** The proxy the VPN connection goes through, if the person asked for that. */
+    fun vpnProxy(): ProxyConfig? = _proxy.value.takeIf { it.enabled && _vpnViaProxy.value }
     fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }
     fun setLastTarget(v: String?) { _lastTarget.value = v; prefs.edit().putString("last_target", v).apply() }
     fun setOnboarded() { _onboarded.value = true; prefs.edit().putBoolean("onboarded", true).apply() }

@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: openlane/release
+          sparse-checkout: |
+            openlane/release
+            openlane/tools
       - name: Publish to the update channel
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,5 +34,7 @@ jobs:
           ls -la
           python3 -c "import json; d=json.load(open('update.json')); print(d['versionName'], d['versionCode'])"
           gh release upload "$CHANNEL" OpenlaneVPN-*.apk update.json --repo "$REPO" --clobber
+          # Proton VPN free server list (addresses + Proton's public CA/tls-crypt key; no logins).
+          python3 ../tools/proton_servers.py proton.json && gh release upload "$CHANNEL" proton.json --repo "$REPO" --clobber || echo "proton.json not refreshed"
           V=$(python3 -c "import json; print(json.load(open('update.json'))['versionName'])")
-          gh release edit "$CHANNEL" --repo "$REPO" --title "Openlane VPN (latest: $V)" --notes "Download **OpenlaneVPN-$V.apk** below and install it (Android 7+). Openlane checks this page and updates itself. Other files here are for the app: update.json (update info) and servers.csv (free-server list)."
+          gh release edit "$CHANNEL" --repo "$REPO" --title "Openlane VPN (latest: $V)" --notes "Download **OpenlaneVPN-$V.apk** below and install it (Android 7+). Openlane checks this page and updates itself. Other files here are for the app: update.json (update info), servers.csv (free-server list) and proton.json (Proton VPN free server addresses, no logins)."

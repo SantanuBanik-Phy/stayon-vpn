@@ -66,17 +66,17 @@ object OvpnConfig {
         cfg.append("connect-retry 2 5\n")
         cfg.append("resolv-retry 10\n")
         cfg.append("auth-retry none\n")
-        if (!server.custom) {
+        if (!server.custom && !server.proton) {
             // VPN Gate runs SoftEther servers with older certificates and CBC ciphers.
             cfg.append("tls-cert-profile insecure\n")
         }
         cfg.append(body)
-        if (needsAuth || server.username != null) {
-            // The password is answered over the management socket (saved login, or vpn/vpn for VPN Gate).
+        if (needsAuth || server.username != null || server.proton) {
+            // The password is answered over the management socket (saved login, Proton login, or vpn/vpn for VPN Gate).
             cfg.append("auth-user-pass\n")
             cfg.append("auth-nocache\n")
         }
-        val fallback = cipher ?: if (server.custom) null else "AES-128-CBC"
+        val fallback = cipher ?: if (server.custom || server.proton) null else "AES-128-CBC"
         if (!hasDataCiphers) {
             val list = mutableListOf("AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305")
             if (fallback != null && fallback.uppercase() !in list) list += fallback.uppercase()

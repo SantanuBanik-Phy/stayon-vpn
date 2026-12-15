@@ -17,6 +17,9 @@ import app.openlane.vpn.MainActivity
 import app.openlane.vpn.OpenlaneApp
 import app.openlane.vpn.R
 import app.openlane.vpn.data.AutoTarget
+import app.openlane.vpn.data.HomeMode
+import app.openlane.vpn.data.ProtonAccount
+import app.openlane.vpn.data.ProtonServers
 import app.openlane.vpn.data.Proto
 import app.openlane.vpn.data.Server
 import app.openlane.vpn.data.ServerRepository
@@ -61,6 +64,9 @@ class OpenlaneVpnService : VpnService() {
     @Volatile private var userStopped = false
     private var currentTarget: Target = Target.Best
     private var lastNotifyAt = 0L
+    /** Proxy-only mode run (no VPN server), when that mode is on. */
+    @Volatile private var proxyRun: ProxyRun? = null
+    @Volatile private var proxyMode = false
 
     private val nm by lazy { getSystemService(NotificationManager::class.java) }
 
@@ -80,13 +86,14 @@ class OpenlaneVpnService : VpnService() {
             }
             VpnController.ACTION_RESUME -> {
                 pauseJob?.cancel()
-                startConnect(currentTarget)
+                if (proxyMode) startProxy() else startConnect(currentTarget)
             }
             VpnController.ACTION_CONNECT -> startConnect(Target.decode(intent.getStringExtra(VpnController.EXTRA_TARGET)))
+            VpnController.ACTION_PROXY -> startProxy()
             else -> {
                 // Started by Android's Always-on VPN, after boot, or restarted after being killed.
                 VpnController.log("Started by the system (always-on or restart)")
-                startConnect(autoTarget())
+                if (Settings.homeMode.value == HomeMode.PROXY && Settings.proxy.value.enabled) startProxy() else startConnect(autoTarget())
             }
         }
         return START_STICKY
@@ -99,6 +106,8 @@ class OpenlaneVpnService : VpnService() {
 
     override fun onDestroy() {
         userStopped = true
+        proxyRun?.stop()
+        proxyRun = null
         session?.stop()
         closeTun()
         scope.cancel()
@@ -117,10 +126,16 @@ class OpenlaneVpnService : VpnService() {
         userStopped = false
         currentTarget = target
         pauseJob?.cancel()
+        if (proxyMode || proxyRun != null) {
+            proxyRun?.stop(); proxyRun = null
+            proxyMode = false
+            VpnController.clearHistory()
+        }
         Settings.setLastTarget(target.encode())
         VpnController.update {
-            it.copy(phase = Phase.CONNECTING, target = target, detail = "Finding the best server…", error = null,
-                exit = null, pausedUntil = 0, attempt = 0, attempts = 0)
+            it.copy(phase = Phase.CONNECTING, target = target, detail = if (target.isProton) "Finding the fastest Proton server…" else "Finding the best server…",
+                error = null, exit = null, pausedUntil = 0, attempt = 0, attempts = 0, mode = Mode.VPN, proxyLabel = "",
+                connectedSince = 0)
         }
         goForeground()
         if (prepare(this) != null) {
@@ -138,10 +153,16 @@ class OpenlaneVpnService : VpnService() {
 
     private fun nextServer() {
         val st = VpnController.status.value
+        if (proxyMode) return
         val current = st.server
-        if (current != null) ServerRepository.markBad(current.id, 5 * 60 * 1000L)
+        if (current != null) {
+            ServerRepository.markBad(current.id, 5 * 60 * 1000L)
+            if (current.proton) ProtonServers.markBad(current.name, 5 * 60 * 1000L)
+        }
         val target = when (val t = currentTarget) {
-            is Target.Single -> current?.takeIf { !it.custom }?.let { Target.Country(it.countryCode) } ?: t
+            is Target.Single -> current?.takeIf { !it.custom }?.let {
+                if (it.proton) Target.Proton(it.countryCode) else Target.Country(it.countryCode)
+            } ?: t
             else -> t
         }
         VpnController.log("Switching to another server")
@@ -152,6 +173,7 @@ class OpenlaneVpnService : VpnService() {
         userStopped = true
         loopJob?.cancel()
         session?.stop()
+        proxyRun?.stop(); proxyRun = null
         closeTun()
         val until = System.currentTimeMillis() + minutes * 60_000L
         VpnController.update { it.copy(phase = Phase.PAUSED, pausedUntil = until, detail = "Paused", exit = null, rateIn = 0, rateOut = 0) }
@@ -160,7 +182,7 @@ class OpenlaneVpnService : VpnService() {
         pauseJob?.cancel()
         pauseJob = scope.launch {
             delay(minutes * 60_000L)
-            if (VpnController.status.value.phase == Phase.PAUSED) startConnect(currentTarget)
+            if (VpnController.status.value.phase == Phase.PAUSED) { if (proxyMode) startProxy() else startConnect(currentTarget) }
         }
     }
 
@@ -170,6 +192,7 @@ class OpenlaneVpnService : VpnService() {
         loopJob?.cancel()
         session?.stop()
         session = null
+        proxyRun?.stop(); proxyRun = null
         closeTun()
         VpnController.update { VpnStatus(phase = Phase.IDLE, detail = reason, target = it.target) }
         VpnController.clearHistory()
@@ -188,6 +211,7 @@ class OpenlaneVpnService : VpnService() {
     private fun fail(message: String) {
         session?.stop()
         session = null
+        proxyRun?.stop(); proxyRun = null
         closeTun()
         VpnController.update { it.copy(phase = Phase.FAILED, error = message, detail = message, rateIn = 0, rateOut = 0) }
         VpnController.log("Failed: $message")
@@ -203,22 +227,231 @@ class OpenlaneVpnService : VpnService() {
         VpnController.update { it.copy(blocking = false) }
     }
 
+    // ------------------------------------------------------------------ proxy-only mode
+
+    /** Sends every app on the phone through the saved proxy. No VPN server is involved. */
+    private fun startProxy() {
+        userStopped = false
+        proxyMode = true
+        pauseJob?.cancel()
+        val cfg = Settings.proxy.value
+        VpnController.update {
+            VpnStatus(phase = Phase.CONNECTING, mode = Mode.PROXY, proxyLabel = cfg.label, detail = "Checking your proxy…")
+        }
+        VpnController.clearHistory()
+        goForeground()
+        if (prepare(this) != null) {
+            fail("VPN permission is needed. Open Openlane and tap Connect once.")
+            return
+        }
+        val previous = loopJob
+        loopJob = scope.launch {
+            session?.stop()
+            previous?.cancel()
+            previous?.join()
+            proxyRun?.stop(); proxyRun = null
+            closeTun()
+            runProxy(cfg)
+        }
+    }
+
+    private suspend fun runProxy(cfg: ProxyConfig) {
+        if (!cfg.enabled) {
+            fail("Set up a proxy first: Proxy → enter its address and port.")
+            return
+        }
+        if (!TProxy.available) {
+            fail("Proxy-only mode isn't available on this phone (engine didn't load). VPN mode still works.")
+            return
+        }
+        VpnController.log("Proxy mode: checking ${cfg.type.label} proxy ${cfg.host}:${cfg.port}")
+        val check = ProxyCheck.test(this, cfg)
+        if (userStopped) return
+        if (!check.ok) {
+            fail("Your proxy didn't work: ${check.message}")
+            return
+        }
+        VpnController.log("Proxy works, exit ${check.ip} (${check.country ?: "?"}), ${check.ms} ms")
+        VpnController.update { it.copy(detail = "Starting…") }
+        val run = ProxyRun(cfg)
+        proxyRun = run
+        val err = withContext(Dispatchers.IO) { run.start() }
+        if (userStopped) { run.stop(); return }
+        if (err != null) {
+            fail(err)
+            return
+        }
+        val now = System.currentTimeMillis()
+        VpnController.update {
+            it.copy(
+                phase = Phase.CONNECTED, detail = "All apps go through your proxy", connectedSince = now, error = null,
+                exit = check.ip?.let { ip ->
+                    ExitInfo(ip, check.country ?: "", check.country?.let { c -> app.openlane.vpn.data.Countries.name(c) } ?: "", "", "", null)
+                },
+                localIp = TUN4,
+            )
+        }
+        VpnController.log("Proxy mode on: every app goes through ${cfg.label}")
+        notifyStatus(force = true)
+        // Traffic counters, and a watch on the engine.
+        var lastTx = -1L
+        var lastRx = -1L
+        while (!userStopped && proxyRun === run) {
+            delay(1000)
+            if (!run.running()) {
+                if (!userStopped && proxyRun === run) fail("The proxy tunnel stopped. Tap to start it again.")
+                return
+            }
+            val st = runCatching { TProxy.TProxyGetStats() }.getOrNull() ?: continue
+            if (st.size < 4) continue
+            // tx = written to the phone's apps (download), rx = read from them (upload)
+            val tx = st[1]; val rx = st[3]
+            if (lastTx >= 0) {
+                val dIn = (tx - lastTx).coerceAtLeast(0); val dOut = (rx - lastRx).coerceAtLeast(0)
+                VpnController.update { it.copy(bytesIn = tx, bytesOut = rx, rateIn = dIn, rateOut = dOut) }
+                VpnController.pushRate(dIn, dOut)
+                notifyStatus(force = false)
+            }
+            lastTx = tx; lastRx = rx
+        }
+    }
+
+    private inner class ProxyRun(val cfg: ProxyConfig) {
+        private var pfd: ParcelFileDescriptor? = null
+        private var bridge: HttpSocksBridge? = null
+        @Volatile private var started = false
+
+        fun running(): Boolean = started && runCatching { TProxy.TProxyIsRunning() }.getOrDefault(false)
+
+        /** Builds the tunnel and starts the engine. Returns an error message, or null when it's up. */
+        fun start(): String? {
+            val ip = Net.resolve(this@OpenlaneVpnService, cfg.host) ?: return "Couldn't find the proxy ${cfg.host}. Check the address."
+            val (socksHost, socksPort, user, pass) = when (cfg.type) {
+                ProxyType.HTTP -> {
+                    val b = try { HttpSocksBridge(ip, cfg.port, cfg.user, cfg.pass).start() } catch (e: Exception) {
+                        return "Couldn't start the HTTP proxy helper: ${e.message}"
+                    }
+                    bridge = b
+                    Quad("127.0.0.1", b.port, "", "")
+                }
+                ProxyType.SOCKS5 -> Quad(ip, cfg.port, cfg.user, cfg.pass)
+                ProxyType.OFF -> return "The proxy is off."
+            }
+            val b = Builder()
+            b.setSession("Openlane · Proxy")
+            b.setConfigureIntent(
+                PendingIntent.getActivity(this@OpenlaneVpnService, 0, Intent(this@OpenlaneVpnService, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            )
+            try {
+                b.setMtu(TUN_MTU)
+                b.addAddress(TUN4, 32)
+                b.addRoute("0.0.0.0", 0)
+                runCatching { b.addAddress(TUN6, 128); b.addRoute("::", 0) }
+                b.addDnsServer(MAPPED_DNS)
+                if (Settings.allowLan.value && Build.VERSION.SDK_INT >= 33) {
+                    for ((net, len) in LAN_RANGES) runCatching { b.excludeRoute(IpPrefix(InetAddress.getByName(net), len)) }
+                }
+                val apps = Settings.splitApps.value.filter { it != packageName }
+                if (Settings.splitMode.value == SplitMode.INCLUDE && apps.isNotEmpty()) {
+                    // Only the chosen apps use the proxy (Openlane itself never does: it talks to the proxy).
+                    apps.forEach { pkg -> runCatching { b.addAllowedApplication(pkg) } }
+                } else {
+                    // Openlane reaches the proxy directly, outside the tunnel.
+                    b.addDisallowedApplication(packageName)
+                    if (Settings.splitMode.value == SplitMode.EXCLUDE) {
+                        apps.forEach { pkg -> runCatching { b.addDisallowedApplication(pkg) } }
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
+                pfd = b.establish() ?: return "Android refused to create the VPN interface (permission missing?)"
+            } catch (e: Exception) {
+                return "Couldn't build the tunnel: ${e.message}"
+            }
+            val conf = File(noBackupFilesDir, "tproxy.yml")
+            conf.writeText(buildString {
+                append("tunnel:\n")
+                append("  mtu: ").append(TUN_MTU).append("\n")
+                append("  ipv4: ").append(TUN4).append("\n")
+                append("  ipv6: '").append(TUN6).append("'\n")
+                append("socks5:\n")
+                append("  port: ").append(socksPort).append("\n")
+                append("  address: '").append(socksHost).append("'\n")
+                append("  udp: 'udp'\n")
+                if (user.isNotEmpty()) {
+                    append("  username: ").append(yaml(user)).append("\n")
+                    append("  password: ").append(yaml(pass)).append("\n")
+                }
+                append("mapdns:\n")
+                append("  address: ").append(MAPPED_DNS).append("\n")
+                append("  port: 53\n")
+                append("  network: 100.64.0.0\n")
+                append("  netmask: 255.192.0.0\n")
+                append("  cache-size: 10000\n")
+                append("misc:\n")
+                append("  connect-timeout: 10000\n")
+                append("  log-level: warn\n")
+            })
+            runCatching { TProxy.TProxyStopService() }
+            val ok = runCatching { TProxy.TProxyStartService(conf.path, pfd!!.fd) }.getOrDefault(false)
+            if (!ok) {
+                conf.delete()
+                return "The proxy engine didn't start."
+            }
+            started = true
+            // The engine reads its settings (with the proxy login) at start-up; don't leave them on disk.
+            scope.launch { delay(4000); runCatching { conf.delete() } }
+            VpnController.log("Proxy tunnel up (${cfg.type.label}${if (cfg.hasAuth) ", with login" else ""}), DNS mapped at $MAPPED_DNS")
+            return null
+        }
+
+        fun stop() {
+            if (started) runCatching { TProxy.TProxyStopService() }
+            started = false
+            bridge?.close(); bridge = null
+            pfd?.let { runCatching { it.close() } }; pfd = null
+            runCatching { File(noBackupFilesDir, "tproxy.yml").delete() }
+        }
+
+        private fun yaml(v: String) = "'" + v.replace("'", "''") + "'"
+    }
+
+    private data class Quad(val host: String, val port: Int, val user: String, val pass: String)
+
     // ------------------------------------------------------------------ connect loop
 
     private suspend fun connectLoop(target: Target) {
         var rounds = 0
+        val proton = target.isProton
+        if (proton && ProtonAccount.login() == null) {
+            fail(PROTON_NO_LOGIN)
+            return
+        }
         while (!userStopped && rounds < 4) {
             rounds++
-            if (heldTun == null && (target !is Target.Single || !target.serverId.startsWith("custom:"))) {
+            if (proton) {
+                if (heldTun == null) {
+                    VpnController.update { it.copy(detail = "Loading Proton's free servers…") }
+                    runCatching { ProtonServers.refreshIfStale() }
+                }
+                if (!ProtonServers.ready) {
+                    fail("Proton's server list isn't loaded yet. Check your internet and try again.")
+                    return
+                }
+            } else if (heldTun == null && (target !is Target.Single || !target.serverId.startsWith("custom:"))) {
                 VpnController.update { it.copy(detail = "Updating the free server list…") }
                 runCatching { ServerRepository.refreshIfStale() }
             }
-            val proxy = Settings.proxy.value.takeIf { it.enabled }
+            val proxy = Settings.vpnProxy()
             // Pings go direct even with a proxy on: they still sort out servers that are switched off.
             // If the network blocks them all, the order simply stays as ranked.
             val canProbe = heldTun == null && target !is Target.Single
+            if (proton && canProbe) {
+                VpnController.update { it.copy(detail = "Testing Proton servers…") }
+                runCatching { ProtonServers.measure(ProtonServers.poolFor(target)) }
+            }
             // Test a wider set from the phone, then keep the 8 that answer fastest.
-            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (canProbe) 16 else 8, tcpOnly = proxy != null)
+            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (proton) 6 else if (canProbe) 16 else 8, tcpOnly = proxy != null)
             if (list.isEmpty()) {
                 fail(
                     if (proxy != null) "No TCP servers for this location right now. A proxy can only carry TCP servers: pick another country or turn the proxy off."
@@ -226,7 +459,7 @@ class OpenlaneVpnService : VpnService() {
                 )
                 return
             }
-            if (canProbe && list.size > 1) {
+            if (!proton && canProbe && list.size > 1) {
                 // Measure the real round-trip from this phone, then re-rank: reachable servers first.
                 VpnController.update { it.copy(detail = "Testing ${list.size} servers…") }
                 runCatching { ServerRepository.measurePing(list) }
@@ -248,8 +481,21 @@ class OpenlaneVpnService : VpnService() {
                 if (userStopped) return
                 when (result) {
                     SessionResult.STOPPED -> return
+                    SessionResult.AUTH -> {
+                        if (server.proton) {
+                            // A wrong login fails on every server: stop here instead of trying them all.
+                            fail(PROTON_AUTH_FAILED)
+                            return
+                        }
+                        ServerRepository.markBad(server.id)
+                        if (!Settings.autoFailover.value || server.custom) {
+                            fail("${server.shortName} rejected the login.")
+                            return
+                        }
+                    }
                     SessionResult.FAILED -> {
                         ServerRepository.markBad(server.id)
+                        if (server.proton) ProtonServers.markBad(server.name)
                         if (!Settings.autoFailover.value || server.custom) {
                             fail("${server.shortName} didn't respond. Try another server.")
                             return
@@ -257,6 +503,7 @@ class OpenlaneVpnService : VpnService() {
                     }
                     SessionResult.DROPPED -> {
                         ServerRepository.markBad(server.id, 10 * 60 * 1000L)
+                        if (server.proton) ProtonServers.markBad(server.name)
                         if (Settings.dropAlert.value) {
                             alert("VPN connection dropped",
                                 if (Settings.autoFailover.value && !server.custom) "Switching to another server…" else "Tap to reconnect.")
@@ -294,7 +541,7 @@ class OpenlaneVpnService : VpnService() {
         }
     }
 
-    enum class SessionResult { FAILED, DROPPED, STOPPED }
+    enum class SessionResult { FAILED, DROPPED, STOPPED, AUTH }
 
     private sealed interface Ev {
         data class State(val name: String, val detail: String, val localIp: String) : Ev
@@ -309,7 +556,7 @@ class OpenlaneVpnService : VpnService() {
 
     private inner class Session(val server: Server) : ManagementClient.Listener {
         /** The proxy this run goes through, fixed when the session starts. */
-        private val proxy: ProxyConfig? = Settings.proxy.value.takeIf { it.enabled }
+        private val proxy: ProxyConfig? = Settings.vpnProxy()
         private val events = Channel<Ev>(Channel.UNLIMITED)
 
         /** OpenVPN directives for the proxy. Its login goes in a private file the engine reads, never in the log. */
@@ -416,7 +663,7 @@ class OpenlaneVpnService : VpnService() {
                     }
                     is Ev.AuthFailed -> {
                         VpnController.log("Login rejected: ${ev.msg}")
-                        return SessionResult.FAILED
+                        return SessionResult.AUTH
                     }
                     is Ev.Exited -> {
                         VpnController.log("OpenVPN exited (${ev.code}) before connecting")
@@ -589,6 +836,7 @@ class OpenlaneVpnService : VpnService() {
 
         override fun onPassword(type: String): Pair<String, String>? = when {
             type.contains("Proxy", ignoreCase = true) -> proxy?.takeIf { it.hasAuth }?.let { it.user to it.pass }
+            server.proton -> ProtonAccount.login()
             server.username != null -> server.username to (server.password ?: "")
             !server.custom -> "vpn" to "vpn"
             else -> null
@@ -746,9 +994,9 @@ class OpenlaneVpnService : VpnService() {
         val st = VpnController.status.value
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val where = st.server?.let { "${it.flag} ${it.countryName.ifBlank { it.name }}" } ?: "Finding a server"
+        val where = if (st.mode == Mode.PROXY) st.proxyLabel else st.server?.let { "${it.flag} ${it.countryName.ifBlank { it.name }}" } ?: "Finding a server"
         val (title, text) = when (st.phase) {
-            Phase.CONNECTED -> "Protected · $where" to "↓ ${fmtRate(st.rateIn)}  ↑ ${fmtRate(st.rateOut)}  ·  ${fmtBytes(st.bytesIn + st.bytesOut)} used"
+            Phase.CONNECTED -> (if (st.mode == Mode.PROXY) "Proxy on · ${st.proxyLabel}" else "Protected · $where") to "↓ ${fmtRate(st.rateIn)}  ↑ ${fmtRate(st.rateOut)}  ·  ${fmtBytes(st.bytesIn + st.bytesOut)} used"
             Phase.CONNECTING -> "Connecting · $where" to (if (st.attempts > 1) "Server ${st.attempt} of ${st.attempts} · ${st.detail}" else st.detail)
             Phase.RECONNECTING -> "Reconnecting · $where" to "Traffic is held until the tunnel is back."
             Phase.PAUSED -> "VPN paused" to "Resumes at ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(st.pausedUntil))}"
@@ -770,7 +1018,7 @@ class OpenlaneVpnService : VpnService() {
         if (st.phase == Phase.PAUSED) {
             b.addAction(0, "Resume now", servicePi(VpnController.ACTION_RESUME, 13))
         } else {
-            b.addAction(0, "Next server", servicePi(VpnController.ACTION_NEXT, 11))
+            if (st.mode == Mode.VPN) b.addAction(0, "Next server", servicePi(VpnController.ACTION_NEXT, 11))
             b.addAction(0, "Pause 15 min", servicePi(VpnController.ACTION_PAUSE, 12, 15))
         }
         b.addAction(0, "Disconnect", servicePi(VpnController.ACTION_DISCONNECT, 10))
@@ -797,6 +1045,13 @@ class OpenlaneVpnService : VpnService() {
         private const val NOTIF_ALERT = 2
         private val LOG_PREFIX = Regex("""^\d+(\.\d+)?\s+[0-9a-fA-F]+\s+""")
         private val LAN_RANGES = listOf("10.0.0.0" to 8, "172.16.0.0" to 12, "192.168.0.0" to 16, "169.254.0.0" to 16)
+        private const val TUN4 = "198.18.0.1"
+        private const val TUN6 = "fc00::1"
+        private const val MAPPED_DNS = "198.18.0.2"
+        private const val TUN_MTU = 8500
+        const val PROTON_NO_LOGIN = "Add your Proton VPN login first: Settings → Proton VPN account. Proton's free servers need your own free Proton account."
+        const val PROTON_AUTH_FAILED = "Proton didn't accept your login. Use the OpenVPN / IKEv2 username and password from account.protonvpn.com (not your Proton email). " +
+            "A free account can only be connected on one device at a time."
 
         fun fmtRate(bps: Long): String = fmtBytes(bps) + "/s"
 

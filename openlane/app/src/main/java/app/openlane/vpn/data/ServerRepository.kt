@@ -140,7 +140,7 @@ object ServerRepository {
 
     fun all(): List<Server> = CustomProfiles.servers.value + _vpnGate.value
 
-    fun find(id: String): Server? = all().firstOrNull { it.id == id }
+    fun find(id: String): Server? = if (ProtonServers.isProtonId(id)) ProtonServers.byId(id) else all().firstOrNull { it.id == id }
 
     fun isStale(): Boolean = System.currentTimeMillis() - _updatedAt.value > MAX_AGE_MS || _vpnGate.value.isEmpty()
 
@@ -273,7 +273,8 @@ object ServerRepository {
     /** Servers to try for [target], best first. [tcpOnly] is used when a proxy is on (proxies carry TCP only). */
     fun candidates(target: Target, proto: ProtoPref, max: Int = 6, tcpOnly: Boolean = false): List<Server> {
         val pool = when (target) {
-            is Target.Single -> return (listOfNotNull(find(target.serverId)) +
+            is Target.Single -> if (ProtonServers.isProtonId(target.serverId)) return ProtonServers.candidates(target, proto, tcpOnly, max)
+                else return (listOfNotNull(find(target.serverId)) +
                 (find(target.serverId)?.takeIf { !it.custom }?.let { picked ->
                     _vpnGate.value.filter {
                         it.countryCode == picked.countryCode && it.id != picked.id && !isBad(it.id) && (!tcpOnly || it.proto == Proto.TCP)
@@ -281,6 +282,7 @@ object ServerRepository {
                 } ?: emptyList())).filter { !tcpOnly || it.proto == Proto.TCP || it.custom }
             is Target.Country -> _vpnGate.value.filter { it.countryCode == target.code }
             Target.Best -> _vpnGate.value
+            is Target.Proton -> return ProtonServers.candidates(target, proto, tcpOnly, max)
         }.filter { !tcpOnly || it.proto == Proto.TCP }
         val filtered = pool.filter {
             when (proto) {

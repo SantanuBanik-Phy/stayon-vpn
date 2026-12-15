@@ -31,6 +31,7 @@ import app.openlane.vpn.ui.screens.AppsScreen
 import app.openlane.vpn.ui.screens.HomeScreen
 import app.openlane.vpn.ui.screens.LogScreen
 import app.openlane.vpn.ui.screens.ProxyScreen
+import app.openlane.vpn.ui.screens.ProtonScreen
 import app.openlane.vpn.ui.screens.ServersScreen
 import app.openlane.vpn.ui.screens.SettingsScreen
 import app.openlane.vpn.ui.screens.ToolsScreen
@@ -48,7 +49,7 @@ private val TABS = listOf(
 )
 
 @Composable
-fun AppRoot(onConnect: (Target) -> Unit) {
+fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf("home") }
     var sub by rememberSaveable { mutableStateOf<String?>(null) }
     val st by VpnController.status.collectAsState()
@@ -61,7 +62,7 @@ fun AppRoot(onConnect: (Target) -> Unit) {
     LaunchedEffect(openRequest) {
         when (val r = openRequest) {
             "home", "servers", "tools", "settings" -> { tab = r; sub = null }
-            "proxy", "log", "apps" -> sub = r
+            "proxy", "log", "apps", "proton" -> sub = r
         }
         Nav.open.value = null
     }
@@ -84,13 +85,21 @@ fun AppRoot(onConnect: (Target) -> Unit) {
             Box(Modifier.fillMaxSize().padding(pad)) {
                 AnimatedContent(targetState = sub ?: tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { route ->
                     when (route) {
-                        "home" -> HomeScreen(onConnect = connectAndShow, openServers = { tab = "servers" })
+                        "home" -> HomeScreen(
+                            onConnect = connectAndShow,
+                            onProxy = { onProxy(); tab = "home"; sub = null },
+                            openServers = { tab = "servers" },
+                            openProxy = { sub = "proxy" },
+                            openProton = { sub = "proton" },
+                        )
                         "servers" -> ServersScreen(onConnect = connectAndShow)
-                        "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" })
-                        "settings" -> SettingsScreen(openApps = { sub = "apps" }, openLog = { sub = "log" }, openProxy = { sub = "proxy" })
+                        "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" }, openProton = { sub = "proton" })
+                        "settings" -> SettingsScreen(openApps = { sub = "apps" }, openLog = { sub = "log" }, openProxy = { sub = "proxy" },
+                            openProton = { sub = "proton" })
                         "apps" -> AppsScreen(onBack = { sub = null })
                         "log" -> LogScreen(onBack = { sub = null })
                         "proxy" -> ProxyScreen(onBack = { sub = null })
+                        "proton" -> ProtonScreen(onBack = { sub = null }, onConnect = connectAndShow)
                     }
                 }
             }

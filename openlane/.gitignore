@@ -6,3 +6,4 @@ local.properties
 app/src/main/jniLibs/
 *.jks
 *.keystore
+app/src/main/assets/proton.json

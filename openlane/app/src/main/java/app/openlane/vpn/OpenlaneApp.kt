@@ -14,6 +14,8 @@ class OpenlaneApp : Application() {
         Settings.init(this)
         CustomProfiles.init(this)
         ServerRepository.init(this)
+        app.openlane.vpn.data.ProtonAccount.init(this)
+        app.openlane.vpn.data.ProtonServers.init(this)
         app.openlane.vpn.data.Geo.init(this)
         createChannels()
     }

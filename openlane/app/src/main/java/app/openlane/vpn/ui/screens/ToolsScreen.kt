@@ -74,7 +74,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit) {
+fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Unit = {}) {
+    val protonInfo by app.openlane.vpn.data.ProtonAccount.info.collectAsState()
     val st by VpnController.status.collectAsState()
     val proxy by app.openlane.vpn.data.Settings.proxy.collectAsState()
     val scope = rememberCoroutineScope()
@@ -229,8 +230,11 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                if (st.isActive && proxy.enabled) Detail(Icons.Rounded.Router, "Through proxy", proxy.label)
-                SettingRow(Icons.Rounded.Router, "Proxy", if (proxy.enabled) "On · ${proxy.label}" else "Off · for networks that block VPNs", onClick = openProxy)
+                if (st.isActive && st.mode == app.openlane.vpn.vpn.Mode.PROXY) Detail(Icons.Rounded.Router, "Proxy-only mode", st.proxyLabel)
+                else if (st.isActive && app.openlane.vpn.data.Settings.vpnProxy() != null) Detail(Icons.Rounded.Router, "Through proxy", proxy.label)
+                SettingRow(Icons.Rounded.Router, "Proxy", if (proxy.enabled) "Saved · ${proxy.label}" else "Not set up · proxy-only mode, or networks that block VPNs", onClick = openProxy)
+                SettingRow(Icons.Rounded.Router, "Proton VPN account",
+                    if (protonInfo.saved) "Login saved · ${protonInfo.maskedUser}" else "Add your free Proton login", onClick = openProton)
                 SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Connection log", "See every step, copy it for help", onClick = openLog)
             }
         }

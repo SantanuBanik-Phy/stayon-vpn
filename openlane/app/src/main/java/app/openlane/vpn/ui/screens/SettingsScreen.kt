@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -84,7 +85,9 @@ import app.openlane.vpn.vpn.VpnController
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> Unit) {
+fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Unit = {}) {
+    val protonInfo by app.openlane.vpn.data.ProtonAccount.info.collectAsState()
+    val viaProxy by Settings.vpnViaProxy.collectAsState()
     val ctx = LocalContext.current
     val killSwitch by Settings.killSwitch.collectAsState()
     val failover by Settings.autoFailover.collectAsState()
@@ -245,9 +248,17 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingRow(Icons.Rounded.Router, "Connect through a proxy",
-                    if (proxy.enabled) "${proxy.label}  ·  TCP servers only" else "Off. Use one if your network blocks VPNs",
+                SettingRow(Icons.Rounded.Router, "Proxy",
+                    when {
+                        !proxy.enabled -> "Not set up. Use one for proxy-only mode, or if your network blocks VPNs"
+                        viaProxy -> "${proxy.label}  ·  VPN goes through it (TCP servers only)"
+                        else -> "${proxy.label}  ·  used by proxy-only mode"
+                    },
                     onClick = openProxy) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(Icons.Rounded.Key, "Proton VPN account",
+                    if (protonInfo.saved) "Login saved (${protonInfo.maskedUser}), encrypted on this phone" else "Add your free Proton login to use Proton's free servers",
+                    onClick = openProton) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (Build.VERSION.SDK_INT >= 33) {
                     SwitchRow(Icons.Rounded.Lan, "Allow local network", "Printers, Chromecast and your router stay reachable", allowLan, onChange = Settings::setAllowLan)
