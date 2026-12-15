@@ -79,7 +79,12 @@ import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.Target
 import app.openlane.vpn.ui.AppCard
 import app.openlane.vpn.ui.glass
-import app.openlane.vpn.ui.theme.Violet
+import app.openlane.vpn.ui.ThemeGallery
+import app.openlane.vpn.ui.theme.LocalPalette
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,7 +96,6 @@ import app.openlane.vpn.ui.StatTile
 import app.openlane.vpn.ui.theme.Amber
 import app.openlane.vpn.ui.theme.Azure
 import app.openlane.vpn.ui.theme.Coral
-import app.openlane.vpn.ui.theme.Mint
 import app.openlane.vpn.vpn.Phase
 import app.openlane.vpn.vpn.VpnController
 import app.openlane.vpn.vpn.VpnStatus
@@ -153,8 +157,8 @@ fun HomeScreen(onConnect: (Target) -> Unit, openServers: () -> Unit) {
                 ExitCard(st)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile(Modifier.weight(1f), Icons.Rounded.ArrowDownward, "Download", Fmt.rate(st.rateIn), Mint)
-                    StatTile(Modifier.weight(1f), Icons.Rounded.ArrowUpward, "Upload", Fmt.rate(st.rateOut), Azure)
+                    StatTile(Modifier.weight(1f), Icons.Rounded.ArrowDownward, "Download", Fmt.rate(st.rateIn), MaterialTheme.colorScheme.primary)
+                    StatTile(Modifier.weight(1f), Icons.Rounded.ArrowUpward, "Upload", Fmt.rate(st.rateOut), MaterialTheme.colorScheme.secondary)
                     StatTile(Modifier.weight(1f), Icons.Rounded.DataUsage, "Used", Fmt.bytes(st.bytesIn + st.bytesOut), Amber)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -193,26 +197,48 @@ fun HomeScreen(onConnect: (Target) -> Unit, openServers: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Header() {
+    val pal = LocalPalette.current
+    val proxy by Settings.proxy.collectAsState()
+    var themes by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(34.dp).clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Mint, Azure))),
+                .background(Brush.linearGradient(listOf(pal.accent, pal.accent2))),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Shield, null, tint = Color(0xFF0B1230), modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(10.dp))
         Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
-            brush = Brush.linearGradient(listOf(Mint, Azure, Violet)), fontWeight = FontWeight.Bold))
+            brush = Brush.linearGradient(pal.gradient), fontWeight = FontWeight.Bold))
         Spacer(Modifier.weight(1f))
+        if (proxy.enabled) { Pill("PROXY", MaterialTheme.colorScheme.secondary); Spacer(Modifier.width(6.dp)) }
         Pill("FREE", MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(4.dp))
+        Box(
+            Modifier.size(38.dp).glass(CircleShape).clickable { themes = true },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.Palette, contentDescription = "Themes", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+    }
+    if (themes) {
+        ModalBottomSheet(onDismissRequest = { themes = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+                Text("Choose a theme", style = MaterialTheme.typography.titleLarge)
+                Text("Applies instantly. More options in Settings.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(14.dp))
+                ThemeGallery(columns = 5)
+            }
+        }
     }
 }
 
 @Composable
 private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
+    val pal = LocalPalette.current
     val target = when (st.phase) {
-        Phase.CONNECTED -> Mint
+        Phase.CONNECTED -> pal.accent
         Phase.CONNECTING, Phase.RECONNECTING -> Amber
         Phase.PAUSED -> Azure
         Phase.FAILED -> Coral
@@ -246,12 +272,15 @@ private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
                     )
                 } else if (st.phase == Phase.CONNECTED) {
                     drawCircle(color, radius = r * 0.80f, center = c, style = Stroke(width = 4.dp.toPx()))
+                } else {
+                    drawCircle(Brush.sweepGradient(pal.gradient + pal.accent, c), radius = r * 0.80f, center = c,
+                        alpha = 0.55f, style = Stroke(width = 3.dp.toPx()))
                 }
             }
             Box(
                 Modifier.size(140.dp)
                     .then(
-                        if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(listOf(Mint, Azure, Violet)))
+                        if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
                         else Modifier.glass(CircleShape, strong = true)
                     )
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggle),
@@ -259,7 +288,7 @@ private fun PowerHero(st: VpnStatus, onToggle: () -> Unit) {
             ) {
                 Icon(
                     Icons.Rounded.PowerSettingsNew, contentDescription = if (st.isActive) "Disconnect" else "Connect",
-                    tint = if (st.phase == Phase.CONNECTED) Color(0xFF07122B) else color,
+                    tint = if (st.phase == Phase.CONNECTED) MaterialTheme.colorScheme.onPrimary else color,
                     modifier = Modifier.size(64.dp),
                 )
             }
@@ -339,7 +368,7 @@ private fun ExitCard(st: VpnStatus) {
             when {
                 exit == null -> IconBadge(Icons.Rounded.Shield, MaterialTheme.colorScheme.onSurfaceVariant)
                 exit.matches == false -> IconBadge(Icons.Rounded.Warning, Amber)
-                else -> IconBadge(Icons.Rounded.CheckCircle, Mint)
+                else -> IconBadge(Icons.Rounded.CheckCircle, MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -357,9 +386,9 @@ private fun ExitCard(st: VpnStatus) {
             }
             if (exit != null) {
                 when (exit.matches) {
-                    true -> Pill("Verified", Mint)
+                    true -> Pill("Verified", MaterialTheme.colorScheme.primary)
                     false -> Pill("Differs", Amber)
-                    null -> Pill("Checked", Azure)
+                    null -> Pill("Checked", MaterialTheme.colorScheme.secondary)
                 }
             }
         }
@@ -369,15 +398,17 @@ private fun ExitCard(st: VpnStatus) {
 @Composable
 private fun TrafficGraph() {
     val history by VpnController.history.collectAsState()
+    val down = MaterialTheme.colorScheme.primary
+    val up = MaterialTheme.colorScheme.secondary
     AppCard {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Live traffic", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Mint)); Spacer(Modifier.width(4.dp))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(down)); Spacer(Modifier.width(4.dp))
                 Text("down", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Azure)); Spacer(Modifier.width(4.dp))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(up)); Spacer(Modifier.width(4.dp))
                 Text("up", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(10.dp))
@@ -399,8 +430,8 @@ private fun TrafficGraph() {
                     drawPath(area, Brush.verticalGradient(listOf(col.copy(alpha = 0.28f), Color.Transparent)))
                     drawPath(line, col, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
                 }
-                series({ it.second }, Azure)
-                series({ it.first }, Mint)
+                series({ it.second }, up)
+                series({ it.first }, down)
             }
         }
     }
@@ -457,7 +488,7 @@ private fun LocationTile(flag: String, name: String, sub: String, on: Boolean, f
         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(sub, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (on) Mint else MaterialTheme.colorScheme.onSurfaceVariant)
+            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -80,9 +80,7 @@ import app.openlane.vpn.ui.Fmt
 import app.openlane.vpn.ui.IconBadge
 import app.openlane.vpn.ui.Pill
 import app.openlane.vpn.ui.theme.Amber
-import app.openlane.vpn.ui.theme.Azure
 import app.openlane.vpn.ui.theme.Coral
-import app.openlane.vpn.ui.theme.Mint
 import kotlinx.coroutines.launch
 
 private enum class Sort(val label: String) { BEST("Best"), PING("Ping"), SPEED("Speed"), NAME("A–Z") }
@@ -197,6 +195,11 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
             Text(error ?: "", color = if (servers.isEmpty()) Coral else Amber, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
+        val proxy by app.openlane.vpn.data.Settings.proxy.collectAsState()
+        if (proxy.enabled) {
+            Text("Proxy on (${proxy.label}): only TCP servers are used.", color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        }
 
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -220,7 +223,7 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
             item {
                 AppCard(onClick = { onConnect(Target.Best) }) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.Bolt, Mint, 44)
+                        IconBadge(Icons.Rounded.Bolt, MaterialTheme.colorScheme.primary, 44)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Fastest available", style = MaterialTheme.typography.titleMedium)
@@ -248,7 +251,7 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
             items(custom, key = { it.id }) { s ->
                 AppCard(onClick = { onConnect(Target.Single(s.id)) }) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.VpnKey, Azure, 44)
+                        IconBadge(Icons.Rounded.VpnKey, MaterialTheme.colorScheme.secondary, 44)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -337,7 +340,7 @@ private fun WantedTile(cc: String, count: Int, watched: Boolean, modifier: Modif
                 Spacer(Modifier.width(3.dp))
             }
             Text(if (on) "$count online" else if (watched) "Alert on" else "Offline",
-                style = MaterialTheme.typography.labelSmall, color = if (on) Mint else MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.labelSmall, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -350,7 +353,7 @@ private fun ServerRow(s: Server, ping: Int?, fav: Boolean, onClick: () -> Unit, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.shortName, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.width(8.dp))
-                Pill(s.proto.name, if (s.proto == Proto.TCP) Azure else Mint)
+                Pill(s.proto.name, if (s.proto == Proto.TCP) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
             }
             Text(buildString {
                 append(ping?.let { "$it ms" } ?: "– ms")

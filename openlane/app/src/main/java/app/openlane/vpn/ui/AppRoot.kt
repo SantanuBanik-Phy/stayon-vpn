@@ -29,6 +29,7 @@ import app.openlane.vpn.vpn.VpnController
 import app.openlane.vpn.ui.screens.AppsScreen
 import app.openlane.vpn.ui.screens.HomeScreen
 import app.openlane.vpn.ui.screens.LogScreen
+import app.openlane.vpn.ui.screens.ProxyScreen
 import app.openlane.vpn.ui.screens.ServersScreen
 import app.openlane.vpn.ui.screens.SettingsScreen
 import app.openlane.vpn.ui.screens.ToolsScreen
@@ -70,10 +71,11 @@ fun AppRoot(onConnect: (Target) -> Unit) {
                     when (route) {
                         "home" -> HomeScreen(onConnect = connectAndShow, openServers = { tab = "servers" })
                         "servers" -> ServersScreen(onConnect = connectAndShow)
-                        "tools" -> ToolsScreen(openLog = { sub = "log" })
-                        "settings" -> SettingsScreen(openApps = { sub = "apps" }, openLog = { sub = "log" })
+                        "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" })
+                        "settings" -> SettingsScreen(openApps = { sub = "apps" }, openLog = { sub = "log" }, openProxy = { sub = "proxy" })
                         "apps" -> AppsScreen(onBack = { sub = null })
                         "log" -> LogScreen(onBack = { sub = null })
+                        "proxy" -> ProxyScreen(onBack = { sub = null })
                     }
                 }
             }

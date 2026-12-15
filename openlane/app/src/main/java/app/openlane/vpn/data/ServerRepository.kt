@@ -34,6 +34,9 @@ object ServerRepository {
     const val COLLECTOR_URL = "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/servers.csv"
     private const val MAX_AGE_MS = 30 * 60 * 1000L
     private const val KEEP_MS = 36 * 3600 * 1000L
+    /** India, UK, Bangladesh and USA are rare on VPN Gate, so their servers are remembered for a week. */
+    private const val PRIORITY_KEEP_MS = 7 * 24 * 3600 * 1000L
+    val PRIORITY = setOf("IN", "GB", "BD", "US")
 
     /** Countries people ask for most; shown first even when no free server is online there. */
     val FEATURED = listOf("IN", "US", "GB", "BD", "JP", "SG", "KR", "DE")
@@ -89,8 +92,8 @@ object ServerRepository {
                 at = line.substring(0, bar).toLongOrNull() ?: defaultSeen
                 line = line.substring(bar + 1)
             }
-            if (at in 1 until cutoff) continue
             val srv = parseLine(line) ?: continue
+            if (at in 1 until cutoff && !(srv.countryCode in PRIORITY && at > System.currentTimeMillis() - PRIORITY_KEEP_MS)) continue
             val prev = seen[srv.id]
             if (prev == null || prev.first < at) seen[srv.id] = at to line
             n++
@@ -99,9 +102,15 @@ object ServerRepository {
     }
 
     private fun publish() {
-        val cutoff = System.currentTimeMillis() - KEEP_MS
-        seen.entries.removeAll { it.value.first in 1 until cutoff }
-        _vpnGate.value = seen.values.mapNotNull { (at, line) -> parseLine(line)?.copy(lastSeen = at) }.distinctBy { it.id }
+        val now = System.currentTimeMillis()
+        val parsed = seen.entries.mapNotNull { e -> parseLine(e.value.second)?.let { e.key to it.copy(lastSeen = e.value.first) } }
+        val keep = parsed.filter { (_, srv) ->
+            val at = srv.lastSeen
+            at <= 0 || now - at < (if (srv.countryCode in PRIORITY) PRIORITY_KEEP_MS else KEEP_MS)
+        }
+        val keepIds = keep.map { it.first }.toSet()
+        seen.keys.retainAll(keepIds)
+        _vpnGate.value = keep.map { it.second }.distinctBy { it.id }
     }
 
     private fun save() {
@@ -261,16 +270,18 @@ object ServerRepository {
         return mbps * 2.0 - ping * 0.6 - load * 0.15 + (s.score / 200_000.0).coerceAtMost(60.0) - stale
     }
 
-    fun candidates(target: Target, proto: ProtoPref, max: Int = 6): List<Server> {
+    /** Servers to try for [target], best first. [tcpOnly] is used when a proxy is on (proxies carry TCP only). */
+    fun candidates(target: Target, proto: ProtoPref, max: Int = 6, tcpOnly: Boolean = false): List<Server> {
         val pool = when (target) {
-            is Target.Single -> return listOfNotNull(find(target.serverId)) +
+            is Target.Single -> return (listOfNotNull(find(target.serverId)) +
                 (find(target.serverId)?.takeIf { !it.custom }?.let { picked ->
-                    _vpnGate.value.filter { it.countryCode == picked.countryCode && it.id != picked.id && !isBad(it.id) }
-                        .sortedByDescending(::rank).take(max - 1)
-                } ?: emptyList())
+                    _vpnGate.value.filter {
+                        it.countryCode == picked.countryCode && it.id != picked.id && !isBad(it.id) && (!tcpOnly || it.proto == Proto.TCP)
+                    }.sortedByDescending(::rank).take(max - 1)
+                } ?: emptyList())).filter { !tcpOnly || it.proto == Proto.TCP || it.custom }
             is Target.Country -> _vpnGate.value.filter { it.countryCode == target.code }
             Target.Best -> _vpnGate.value
-        }
+        }.filter { !tcpOnly || it.proto == Proto.TCP }
         val filtered = pool.filter {
             when (proto) {
                 ProtoPref.ANY -> true

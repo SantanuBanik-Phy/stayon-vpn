@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.Updater
 import app.openlane.vpn.ui.theme.Coral
-import app.openlane.vpn.ui.theme.Mint
 import kotlinx.coroutines.launch
 
 /** A glass card that slides in at the top when a new version is out, and runs the update. */
@@ -59,7 +58,7 @@ fun UpdateBanner() {
             val i = info ?: return@AnimatedVisibility
             Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.SystemUpdate, Mint, 40)
+                    IconBadge(Icons.Rounded.SystemUpdate, MaterialTheme.colorScheme.primary, 40)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Openlane ${i.versionName} is here", style = MaterialTheme.typography.titleMedium)

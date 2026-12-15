@@ -41,10 +41,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.openlane.vpn.ui.theme.Amber
-import app.openlane.vpn.ui.theme.Azure
 import app.openlane.vpn.ui.theme.Coral
-import app.openlane.vpn.ui.theme.Mint
-import app.openlane.vpn.ui.theme.Violet
+import app.openlane.vpn.ui.theme.LocalPalette
 import app.openlane.vpn.ui.theme.isDarkUi
 import app.openlane.vpn.vpn.Phase
 import kotlin.math.cos
@@ -71,27 +69,32 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), strong: Boolean = f
         .border(1.dp, edge, shape)
 }
 
-/** The colourful, slowly drifting backdrop behind every screen. Its main colour follows the VPN state. */
+/** The colourful, slowly drifting backdrop behind every screen. Colours come from the theme; the main glow follows the VPN state. */
 @Composable
 fun AuroraBackground(phase: Phase, modifier: Modifier = Modifier) {
-    val dark = isDarkUi()
+    val p = LocalPalette.current
     val lead by animateColorAsState(
         when (phase) {
-            Phase.CONNECTED -> Mint
+            Phase.CONNECTED -> p.accent
             Phase.CONNECTING, Phase.RECONNECTING -> Amber
             Phase.FAILED -> Coral
-            Phase.PAUSED -> Azure
-            Phase.IDLE -> Violet
+            Phase.PAUSED -> p.accent2
+            Phase.IDLE -> p.glow[0]
         }, tween(1200), label = "aurora",
     )
+    val g1 by animateColorAsState(p.glow[1], tween(900), label = "g1")
+    val g2 by animateColorAsState(p.glow[2], tween(900), label = "g2")
+    val g3 by animateColorAsState(p.glow[3], tween(900), label = "g3")
+    val b0 by animateColorAsState(p.base[0], tween(700), label = "b0")
+    val b1 by animateColorAsState(p.base[1], tween(700), label = "b1")
+    val b2 by animateColorAsState(p.base[2], tween(700), label = "b2")
     val inf = rememberInfiniteTransition(label = "aurora")
     val t by inf.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(22_000, easing = LinearEasing)), label = "drift")
     val breathe by inf.animateFloat(0.85f, 1.1f, infiniteRepeatable(tween(5_000), RepeatMode.Reverse), label = "breathe")
-    val base = if (dark) listOf(Color(0xFF050817), Color(0xFF0A0F2C), Color(0xFF120B2E)) else listOf(Color(0xFFEFF3FF), Color(0xFFF4F0FF), Color(0xFFEAF7FF))
-    val a = if (dark) 0.55f else 0.38f
+    val a = p.glowAlpha
 
     Canvas(modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(base))
+        drawRect(Brush.verticalGradient(listOf(b0, b1, b2)))
         val w = size.width
         val h = size.height
         fun blob(color: Color, cx: Float, cy: Float, r: Float, alpha: Float) {
@@ -99,9 +102,9 @@ fun AuroraBackground(phase: Phase, modifier: Modifier = Modifier) {
             drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.35f), Color.Transparent), c, r), r, c)
         }
         blob(lead, w * (0.5f + 0.18f * cos(t)), h * (0.22f + 0.05f * sin(t * 2)), w * 0.85f * breathe, a)
-        blob(Azure, w * (0.05f + 0.12f * sin(t)), h * (0.55f + 0.08f * cos(t)), w * 0.75f, a * 0.8f)
-        blob(Color(0xFFFF4FA3), w * (0.95f - 0.1f * cos(t)), h * (0.68f + 0.06f * sin(t)), w * 0.6f, a * 0.55f)
-        blob(Violet, w * (0.7f + 0.1f * sin(t * 1.5f)), h * (0.95f - 0.05f * cos(t)), w * 0.8f, a * 0.7f)
+        blob(g1, w * (0.05f + 0.12f * sin(t)), h * (0.55f + 0.08f * cos(t)), w * 0.75f, a * 0.8f)
+        blob(g2, w * (0.95f - 0.1f * cos(t)), h * (0.68f + 0.06f * sin(t)), w * 0.6f, a * 0.55f)
+        blob(g3, w * (0.7f + 0.1f * sin(t * 1.5f)), h * (0.95f - 0.05f * cos(t)), w * 0.8f, a * 0.7f)
     }
 }
 
@@ -118,10 +121,11 @@ fun GlassNavBar(items: List<NavItem>, selected: String, onSelect: (String) -> Un
         ) {
             items.forEach { item ->
                 val on = item.route == selected
+                val pal = LocalPalette.current
                 val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "tab")
                 Column(
                     Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(22.dp))
-                        .then(if (on) Modifier.background(Brush.linearGradient(listOf(Mint.copy(alpha = 0.22f), Azure.copy(alpha = 0.22f)))) else Modifier)
+                        .then(if (on) Modifier.background(Brush.linearGradient(listOf(pal.accent.copy(alpha = 0.24f), pal.accent2.copy(alpha = 0.24f)))) else Modifier)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(item.route) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,

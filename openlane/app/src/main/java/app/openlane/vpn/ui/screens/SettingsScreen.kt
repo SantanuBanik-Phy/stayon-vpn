@@ -60,7 +60,9 @@ import app.openlane.vpn.data.DnsMode
 import app.openlane.vpn.data.ProtoPref
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.SplitMode
-import app.openlane.vpn.data.ThemeMode
+import app.openlane.vpn.ui.ThemeGallery
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import app.openlane.vpn.data.Updater
 import app.openlane.vpn.ui.AppCard
 import app.openlane.vpn.ui.RadioRow
@@ -71,7 +73,7 @@ import app.openlane.vpn.vpn.VpnController
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
+fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> Unit) {
     val ctx = LocalContext.current
     val killSwitch by Settings.killSwitch.collectAsState()
     val failover by Settings.autoFailover.collectAsState()
@@ -87,7 +89,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
     val boot by Settings.connectOnBoot.collectAsState()
     val launch by Settings.connectOnLaunch.collectAsState()
     val autoTarget by Settings.autoTarget.collectAsState()
-    val theme by Settings.theme.collectAsState()
+    val proxy by Settings.proxy.collectAsState()
     val dynamic by Settings.dynamicColor.collectAsState()
     val status by VpnController.status.collectAsState()
 
@@ -100,6 +102,17 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
         if (status.isActive) {
             Text("Changes to DNS, split tunnelling and LAN apply the next time you connect.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp))
+        }
+
+        SectionTitle("Theme")
+        AppCard {
+            Column(Modifier.padding(14.dp)) {
+                ThemeGallery(columns = 5)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    Spacer(Modifier.height(6.dp))
+                    SwitchRow(Icons.Rounded.ColorLens, "Match my wallpaper", "Use Material You accent colours with the theme's backdrop", dynamic, onChange = Settings::setDynamicColor)
+                }
+            }
         }
 
         SectionTitle("Stay protected")
@@ -166,6 +179,10 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(Icons.Rounded.Router, "Connect through a proxy",
+                    if (proxy.enabled) "${proxy.label}  ·  TCP servers only" else "Off. Use one if your network blocks VPNs",
+                    onClick = openProxy) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (Build.VERSION.SDK_INT >= 33) {
                     SwitchRow(Icons.Rounded.Lan, "Allow local network", "Printers, Chromecast and your router stay reachable", allowLan, onChange = Settings::setAllowLan)
                 } else {
@@ -184,22 +201,6 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
                 RadioRow("Where I was last", null, autoTarget == AutoTarget.LAST) { Settings.setAutoTarget(AutoTarget.LAST) }
                 RadioRow("Fastest server", null, autoTarget == AutoTarget.BEST) { Settings.setAutoTarget(AutoTarget.BEST) }
                 RadioRow("My favourite", "The first country or server you starred", autoTarget == AutoTarget.FAVORITE) { Settings.setAutoTarget(AutoTarget.FAVORITE) }
-            }
-        }
-
-        SectionTitle("Look")
-        AppCard {
-            Column(Modifier.padding(vertical = 6.dp)) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.DarkMode, null, Modifier.padding(top = 6.dp))
-                    ThemeMode.entries.forEach { t ->
-                        FilterChip(selected = theme == t, onClick = { Settings.setTheme(t) },
-                            label = { Text(when (t) { ThemeMode.SYSTEM -> "System"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" }) })
-                    }
-                }
-                if (Build.VERSION.SDK_INT >= 31) {
-                    SwitchRow(Icons.Rounded.ColorLens, "Match my wallpaper", "Use Material You colours", dynamic, onChange = Settings::setDynamicColor)
-                }
             }
         }
 
@@ -247,7 +248,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
                 SettingRow(Icons.Rounded.Favorite, "Credits",
                     "Free servers by the VPN Gate project (University of Tsukuba) and its volunteers. Tunnel engine: OpenVPN 2.7 (GPLv2), built with the ics-openvpn sources.")
                 SettingRow(Icons.Rounded.Autorenew, "About free servers",
-                    "Volunteer servers can see your traffic like any ISP would, and VPN Gate keeps connection logs. Use HTTPS sites, and import your own server for sensitive use. Openlane remembers every free server it has seen in the last day and a half, so more countries show up than in the official list.")
+                    "Volunteer servers can see your traffic like any ISP would, and VPN Gate keeps connection logs. Use HTTPS sites, and import your own server for sensitive use. Openlane remembers every free server it has seen in the last day and a half (a week for India, UK, Bangladesh and USA), so more countries show up than in the official list.")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     TextButton(onClick = { open(ctx, "https://www.vpngate.net/en/about_overview.aspx") }) { Text("VPN Gate") }
                     TextButton(onClick = { open(ctx, "https://openvpn.net/community/") }) { Text("OpenVPN") }

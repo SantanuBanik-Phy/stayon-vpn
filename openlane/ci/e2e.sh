@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
-# Tap the centre of the first node whose text or content-desc matches $1 (fallback: x y in $2 $3).
+# Tap the centre of the first node whose text, content-desc or test tag matches $1 (fallback: x y in $2 $3).
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
@@ -20,7 +20,9 @@ want, path = sys.argv[1], sys.argv[2]
 xml = open(path, encoding="utf-8", errors="ignore").read()
 for node in re.findall(r"<node [^>]*>", xml):
     t = re.search(r' text="([^"]*)"', node); d = re.search(r' content-desc="([^"]*)"', node)
-    if (t and t.group(1) == want) or (d and d.group(1) == want):
+    r = re.search(r' resource-id="([^"]*)"', node)
+    same = lambda v: v == want or v.startswith(want + ", ")
+    if (t and same(t.group(1))) or (d and same(d.group(1))) or (r and r.group(1) == want):
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
         if b:
             x1, y1, x2, y2 = map(int, b.groups())
@@ -81,6 +83,81 @@ shot 07-after-next-server
 tap_text "Disconnect" 540 585
 sleep 4
 shot 08-disconnected
+# ---- Themes: switch from the home screen sheet, then in Settings ----
+tap_text "Themes"; sleep 3; shot 09-theme-sheet
+tap_text "Sunset"; sleep 3
+adb shell input keyevent 4; sleep 2; shot 10-home-sunset
+tap_text "Settings"; sleep 3
+tap_text "Frost"; sleep 3; shot 11-settings-frost
+tap_text "Neon"; sleep 3; shot 12-settings-neon
+tap_text "Aurora"; sleep 2
+
+# ---- Proxy: test and connect through a real HTTP proxy, then a SOCKS5 one (both need a login) ----
+hide_kb() { adb shell dumpsys input_method | grep -qE "mInputShown=true|mIsInputViewShown=true|isInputViewShown=true" && adb shell input keyevent 4; sleep 1; }
+# Like tap_text, but scrolls down until the item is on screen.
+tap_scroll() {
+  for i in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+    if python3 - "$1" "$OUT/ui.xml" <<'PY'
+import re, sys
+want, path = sys.argv[1], sys.argv[2]
+for node in re.findall(r"<node [^>]*>", open(path, encoding="utf-8", errors="ignore").read()):
+    t = re.search(r' text="([^"]*)"', node)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if t and (t.group(1) == want or t.group(1).startswith(want + ", ")) and b and 300 < (int(b.group(2)) + int(b.group(4))) // 2 < 2000:
+        sys.exit(0)
+sys.exit(1)
+PY
+    then tap_text "$1"; return; fi
+    adb shell input swipe 540 1700 540 1000 400; sleep 1
+  done
+  echo "could not scroll to '$1'"
+}
+proxy_connect() {  # $1 = label, $2 = chip text, $3 = link
+  tap_text "Settings"; sleep 2
+  tap_scroll "Connect through a proxy"; sleep 3
+  tap_text "$2"; sleep 2
+  tap_text "Clear address"; sleep 1
+  tap_text "proxy_host"; sleep 1
+  adb shell input text "$3"; sleep 1
+  hide_kb
+  shot "13-proxy-$1-filled"
+  tap_text "Test proxy"
+  for i in $(seq 1 15); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb shell cat /sdcard/ui.xml | grep -q "Proxy works" && break
+    sleep 2
+  done
+  adb shell cat /sdcard/ui.xml | grep -o 'text="Exit address[^"]*"' | head -1 | tee -a "$OUT/proxy-test.txt"
+  adb shell cat /sdcard/ui.xml | grep -q "Proxy works" && echo "proxy_test_$1=1" >> "$OUT/proxy-test.txt" || echo "proxy_test_$1=0" >> "$OUT/proxy-test.txt"
+  shot "14-proxy-$1-tested"
+  tap_text "Save & use"; sleep 2
+  tap_text "Back"; sleep 2
+  tap_text "VPN"; sleep 2
+  local before
+  before=$(adb logcat -d -s Openlane:I | grep -c "), tunnel IP")
+  tap_text "Connect" 540 585
+  local ok=0
+  for i in $(seq 1 60); do
+    [ "$(adb logcat -d -s Openlane:I | grep -c "), tunnel IP")" -gt "$before" ] && { ok=1; break; }
+    sleep 3
+  done
+  sleep 10
+  shot "15-proxy-$1-connected"
+  echo "proxy_connect_$1=$ok" >> "$OUT/proxy-test.txt"
+  tap_text "Disconnect" 540 585; sleep 4
+}
+if [ -n "${PROXY_PORT:-}" ]; then
+  proxy_connect http "HTTP" "http://openlane:e2e-pass@10.0.2.2:${PROXY_PORT}"
+  proxy_connect socks "SOCKS5" "socks5://openlane:e2e-pass@10.0.2.2:${PROXY_PORT}"
+  # Turn the proxy off again.
+  tap_text "Settings"; sleep 2
+  tap_scroll "Connect through a proxy"; sleep 2
+  tap_text "Off"; sleep 2
+  tap_text "Back"; sleep 1
+fi
+
 { echo "# Openlane log"; adb logcat -d -s Openlane:V; } > "$OUT/openlane-log.txt"
 adb logcat -d '*:E' | tail -n 300 > "$OUT/errors.txt"
 rm -f "$OUT/ui.xml"
@@ -88,7 +165,8 @@ rm -f "$OUT/ui.xml"
 {
   echo "connected=$connected"
   echo "next_server_reconnected=$next_ok"
-  grep "tunnel IP\|Exit verified\|Switching\|Tunnel up" "$OUT/openlane-log.txt"
+  cat "$OUT/proxy-test.txt" 2>/dev/null
+  grep "tunnel IP\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS" "$OUT/openlane-log.txt"
 } | tee "$OUT/summary.txt"
 
 [ "$connected" = 1 ]

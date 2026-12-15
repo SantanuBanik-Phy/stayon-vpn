@@ -21,6 +21,8 @@ import app.openlane.vpn.data.Proto
 import app.openlane.vpn.data.Server
 import app.openlane.vpn.data.ServerRepository
 import app.openlane.vpn.data.Settings
+import app.openlane.vpn.data.ProxyConfig
+import app.openlane.vpn.data.ProxyType
 import app.openlane.vpn.data.SplitMode
 import app.openlane.vpn.data.Target
 import kotlinx.coroutines.CoroutineScope
@@ -211,14 +213,19 @@ class OpenlaneVpnService : VpnService() {
                 VpnController.update { it.copy(detail = "Updating the free server list…") }
                 runCatching { ServerRepository.refreshIfStale() }
             }
-            val canProbe = heldTun == null && target !is Target.Single
+            val proxy = Settings.proxy.value.takeIf { it.enabled }
+            // Direct pings say nothing about a route through a proxy, so skip them then.
+            val canProbe = heldTun == null && target !is Target.Single && proxy == null
             // Test a wider set from the phone, then keep the 8 that answer fastest.
-            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (canProbe) 16 else 8)
+            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (canProbe) 16 else 8, tcpOnly = proxy != null)
             if (list.isEmpty()) {
-                fail(ServerRepository.error.value ?: "No servers available for this location right now.")
+                fail(
+                    if (proxy != null) "No TCP servers for this location right now. A proxy can only carry TCP servers: pick another country or turn the proxy off."
+                    else ServerRepository.error.value ?: "No servers available for this location right now."
+                )
                 return
             }
-            if (heldTun == null && list.size > 1 && target !is Target.Single) {
+            if (canProbe && list.size > 1) {
                 // Measure the real round-trip from this phone, then re-rank: reachable servers first.
                 VpnController.update { it.copy(detail = "Testing ${list.size} servers…") }
                 runCatching { ServerRepository.measurePing(list) }
@@ -234,7 +241,8 @@ class OpenlaneVpnService : VpnService() {
                         blocking = heldTun != null)
                 }
                 notifyStatus(force = true)
-                VpnController.log("Trying ${server.name} (${server.ip}:${server.port}/${server.proto}) ${server.countryName}")
+                VpnController.log("Trying ${server.name} (${server.ip}:${server.port}/${server.proto}) ${server.countryName}" +
+                    (proxy?.let { " via ${it.type.label} proxy ${it.host}:${it.port}" } ?: ""))
                 val result = runSession(server)
                 if (userStopped) return
                 when (result) {
@@ -299,7 +307,26 @@ class OpenlaneVpnService : VpnService() {
     // ------------------------------------------------------------------ one OpenVPN run
 
     private inner class Session(val server: Server) : ManagementClient.Listener {
+        /** The proxy this run goes through, fixed when the session starts. */
+        private val proxy: ProxyConfig? = Settings.proxy.value.takeIf { it.enabled }
         private val events = Channel<Ev>(Channel.UNLIMITED)
+
+        /** OpenVPN directives for the proxy. Its login goes in a private file the engine reads, never in the log. */
+        private fun proxyDirectives(p: ProxyConfig): String? {
+            val host = if (Net.isIp(p.host)) p.host else Net.resolve(this@OpenlaneVpnService, p.host)
+            if (host == null) {
+                VpnController.log("Could not resolve the proxy ${p.host}")
+                return null
+            }
+            val auth = File(noBackupFilesDir, "proxy-auth.txt")
+            if (p.hasAuth) auth.writeText(p.user + "\n" + p.pass + "\n") else auth.delete()
+            return when (p.type) {
+                ProxyType.HTTP -> "http-proxy $host ${p.port}" + (if (p.hasAuth) " ${auth.path} basic" else "") + "\n" +
+                    "http-proxy-option AGENT Mozilla/5.0\n"
+                ProxyType.SOCKS5 -> "socks-proxy $host ${p.port}" + (if (p.hasAuth) " ${auth.path}" else "") + "\n"
+                ProxyType.OFF -> ""
+            }
+        }
         private var process: Process? = null
         private var mgmt: ManagementClient? = null
         @Volatile private var stopping = false
@@ -340,7 +367,8 @@ class OpenlaneVpnService : VpnService() {
                 srv = server.copy(config = server.config.replace(Regex("""(?m)^(\s*remote\s+)\Q$host\E(\s)"""), "$1$ip$2"))
             }
             val cfg = File(noBackupFilesDir, "session.ovpn")
-            cfg.writeText(OvpnConfig.build(srv, socketPath, BuildConfig.VERSION_NAME) + "ping 10\nping-restart 60\n")
+            val proxyLines = proxy?.let { proxyDirectives(it) ?: return SessionResult.FAILED } ?: ""
+            cfg.writeText(OvpnConfig.build(srv, socketPath, BuildConfig.VERSION_NAME) + "ping 10\nping-restart 60\n" + proxyLines)
 
             val m = ManagementClient(socketPath, this)
             mgmt = m
@@ -364,7 +392,7 @@ class OpenlaneVpnService : VpnService() {
             }
 
             // Phase 1: wait for the tunnel to come up.
-            val timeout = if (server.custom) 45_000L else if (server.proto == Proto.TCP) 22_000L else 18_000L
+            val timeout = if (server.custom) 45_000L else if (proxy != null) 35_000L else if (server.proto == Proto.TCP) 22_000L else 18_000L
             val deadline = System.currentTimeMillis() + timeout
             while (true) {
                 val left = deadline - System.currentTimeMillis()
@@ -559,6 +587,7 @@ class OpenlaneVpnService : VpnService() {
         }
 
         override fun onPassword(type: String): Pair<String, String>? = when {
+            type.contains("Proxy", ignoreCase = true) -> proxy?.takeIf { it.hasAuth }?.let { it.user to it.pass }
             server.username != null -> server.username to (server.password ?: "")
             !server.custom -> "vpn" to "vpn"
             else -> null

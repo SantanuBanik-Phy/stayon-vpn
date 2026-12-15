@@ -62,9 +62,7 @@ import app.openlane.vpn.ui.Pill
 import app.openlane.vpn.ui.SectionTitle
 import app.openlane.vpn.ui.SettingRow
 import app.openlane.vpn.ui.theme.Amber
-import app.openlane.vpn.ui.theme.Azure
 import app.openlane.vpn.ui.theme.Coral
-import app.openlane.vpn.ui.theme.Mint
 import app.openlane.vpn.vpn.ExitInfo
 import app.openlane.vpn.vpn.Phase
 import app.openlane.vpn.vpn.Probes
@@ -76,8 +74,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ToolsScreen(openLog: () -> Unit) {
+fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit) {
     val st by VpnController.status.collectAsState()
+    val proxy by app.openlane.vpn.data.Settings.proxy.collectAsState()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
 
@@ -117,13 +116,13 @@ fun ToolsScreen(openLog: () -> Unit) {
                         SpeedTest.Stage.DONE -> "Download"
                     },
                     fraction = p?.fraction ?: 0f,
-                    color = if (p?.stage == SpeedTest.Stage.UPLOAD) Azure else Mint,
+                    color = if (p?.stage == SpeedTest.Stage.UPLOAD) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Metric(Icons.Rounded.Timer, "Ping", p?.pingMs?.let { "$it ms" } ?: "–", Amber)
-                    Metric(Icons.Rounded.ArrowDownward, "Down", p?.downBps?.let { Fmt.rate(it) } ?: "–", Mint)
-                    Metric(Icons.Rounded.ArrowUpward, "Up", p?.upBps?.let { Fmt.rate(it) } ?: "–", Azure)
+                    Metric(Icons.Rounded.ArrowDownward, "Down", p?.downBps?.let { Fmt.rate(it) } ?: "–", MaterialTheme.colorScheme.primary)
+                    Metric(Icons.Rounded.ArrowUpward, "Up", p?.upBps?.let { Fmt.rate(it) } ?: "–", MaterialTheme.colorScheme.secondary)
                 }
                 if (p?.jitterMs != null) {
                     Text("Jitter ${p.jitterMs} ms", style = MaterialTheme.typography.bodySmall,
@@ -168,7 +167,7 @@ fun ToolsScreen(openLog: () -> Unit) {
         AppCard {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.MyLocation, Azure, 44)
+                    IconBadge(Icons.Rounded.MyLocation, MaterialTheme.colorScheme.secondary, 44)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         val info = ipInfo
@@ -189,7 +188,7 @@ fun ToolsScreen(openLog: () -> Unit) {
                 if (info != null && st.phase == Phase.CONNECTED && conn != null && !conn.custom) {
                     val ok = info.countryCode.equals(conn.countryCode, ignoreCase = true)
                     Row(Modifier.padding(top = 10.dp)) {
-                        Pill(if (ok) "Matches ${conn.countryName}" else "Server says ${conn.countryName}", if (ok) Mint else Amber)
+                        Pill(if (ok) "Matches ${conn.countryName}" else "Server says ${conn.countryName}", if (ok) MaterialTheme.colorScheme.primary else Amber)
                     }
                 } else if (info != null && st.phase != Phase.CONNECTED) {
                     Row(Modifier.padding(top = 10.dp)) { Pill("VPN is off: this is your real address", Coral) }
@@ -230,6 +229,8 @@ fun ToolsScreen(openLog: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (st.isActive && proxy.enabled) Detail(Icons.Rounded.Router, "Through proxy", proxy.label)
+                SettingRow(Icons.Rounded.Router, "Proxy", if (proxy.enabled) "On · ${proxy.label}" else "Off · for networks that block VPNs", onClick = openProxy)
                 SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Connection log", "See every step, copy it for help", onClick = openLog)
             }
         }

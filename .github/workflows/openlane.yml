@@ -124,7 +124,7 @@ jobs:
     name: Emulator test (real connection)
     needs: app
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -139,8 +139,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Start a test proxy (HTTP + SOCKS5, login required)
+        run: nohup python3 openlane/ci/testproxy.py 8899 openlane e2e-pass > testproxy.log 2>&1 &
+
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROXY_PORT: '8899'
         with:
           api-level: 34
           target: google_apis
@@ -156,5 +161,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la e2e || exit 0
+          cp testproxy.log e2e/proxy-server-log.txt 2>/dev/null || true
           cd e2e && for f in *; do mv "$f" "e2e-$f"; done && cd ..
           gh release upload "$DROPBOX" e2e/* --repo "${{ github.repository }}" --clobber

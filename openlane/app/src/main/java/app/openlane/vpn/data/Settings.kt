@@ -17,7 +17,58 @@ enum class DnsMode(val label: String, val servers: List<String>, val blurb: Stri
 
 enum class SplitMode { OFF, EXCLUDE, INCLUDE }
 enum class ProtoPref { ANY, TCP, UDP }
-enum class ThemeMode { SYSTEM, DARK, LIGHT }
+/** Look of the app. SYSTEM follows the phone: Aurora at night, Frost by day. */
+enum class ThemeStyle(val label: String) {
+    SYSTEM("Auto"), AURORA("Aurora"), MIDNIGHT("Midnight"), OCEAN("Ocean"), SUNSET("Sunset"),
+    EMERALD("Emerald"), ROYAL("Gold"), NEON("Neon"), FROST("Frost"), BLOSSOM("Blossom"),
+}
+
+enum class ProxyType(val label: String) { OFF("Off"), HTTP("HTTP"), SOCKS5("SOCKS5") }
+
+/** A proxy the VPN connection is sent through (for networks that block VPNs). */
+data class ProxyConfig(val type: ProxyType, val host: String, val port: Int, val user: String, val pass: String) {
+    val enabled: Boolean get() = type != ProxyType.OFF && host.isNotBlank() && port in 1..65535
+    val hasAuth: Boolean get() = user.isNotEmpty()
+    val label: String get() = if (enabled) "${type.label} $host:$port" else "Off"
+
+    companion object {
+        val NONE = ProxyConfig(ProxyType.OFF, "", 0, "", "")
+
+        /** Parses "host:port", "user:pass@host:port", "socks5://user:pass@host:port", "http://host:port" and "host:port:user:pass". */
+        fun parse(text: String, fallbackType: ProxyType = ProxyType.HTTP): ProxyConfig? {
+            var t = text.trim()
+            if (t.isEmpty()) return null
+            var type = if (fallbackType == ProxyType.OFF) ProxyType.HTTP else fallbackType
+            val scheme = t.substringBefore("://", "").lowercase()
+            if (scheme.isNotEmpty()) {
+                type = when {
+                    scheme.startsWith("socks") -> ProxyType.SOCKS5
+                    scheme.startsWith("http") -> ProxyType.HTTP
+                    else -> return null
+                }
+                t = t.substringAfter("://")
+            }
+            t = t.trimEnd('/')
+            var user = ""; var pass = ""
+            val hostPort: String
+            if ('@' in t) {
+                val cred = t.substringBeforeLast('@'); hostPort = t.substringAfterLast('@')
+                user = java.net.URLDecoder.decode(cred.substringBefore(':'), "UTF-8")
+                pass = java.net.URLDecoder.decode(cred.substringAfter(':', ""), "UTF-8")
+            } else {
+                val parts = t.split(':')
+                if (parts.size == 4) {
+                    user = parts[2]; pass = parts[3]
+                    hostPort = parts[0] + ":" + parts[1]
+                } else hostPort = t
+            }
+            val host = hostPort.substringBeforeLast(':').removePrefix("[").removeSuffix("]").trim()
+            val port = hostPort.substringAfterLast(':', "").trim().toIntOrNull() ?: return null
+            if (host.isEmpty() || port !in 1..65535) return null
+            return ProxyConfig(type, host, port, user, pass)
+        }
+    }
+}
 enum class AutoTarget { LAST, BEST, FAVORITE }
 
 /** All user settings, persisted in SharedPreferences and exposed as flows for the UI. */
@@ -41,7 +92,8 @@ object Settings {
     private val _autoTarget = flow(AutoTarget.LAST); val autoTarget: StateFlow<AutoTarget> = _autoTarget.asStateFlow()
     private val _protoPref = flow(ProtoPref.ANY); val protoPref: StateFlow<ProtoPref> = _protoPref.asStateFlow()
     private val _allowLan = flow(false); val allowLan: StateFlow<Boolean> = _allowLan.asStateFlow()
-    private val _theme = flow(ThemeMode.DARK); val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+    private val _style = flow(ThemeStyle.AURORA); val style: StateFlow<ThemeStyle> = _style.asStateFlow()
+    private val _proxy = flow(ProxyConfig.NONE); val proxy: StateFlow<ProxyConfig> = _proxy.asStateFlow()
     private val _dynamicColor = flow(false); val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
     private val _lastTarget = flow<String?>(null); val lastTarget: StateFlow<String?> = _lastTarget.asStateFlow()
     private val _onboarded = flow(false); val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
@@ -67,7 +119,13 @@ object Settings {
         _autoTarget.value = enumOr(prefs.getString("auto_target", null), AutoTarget.LAST)
         _protoPref.value = enumOr(prefs.getString("proto", null), ProtoPref.ANY)
         _allowLan.value = prefs.getBoolean("allow_lan", false)
-        _theme.value = enumOr(prefs.getString("theme", null), ThemeMode.DARK)
+        _style.value = prefs.getString("style", null)?.let { enumOr(it, ThemeStyle.AURORA) }
+            ?: when (prefs.getString("theme", null)) { "LIGHT" -> ThemeStyle.FROST; "SYSTEM" -> ThemeStyle.SYSTEM; else -> ThemeStyle.AURORA }
+        _proxy.value = ProxyConfig(
+            enumOr(prefs.getString("proxy_type", null), ProxyType.OFF),
+            prefs.getString("proxy_host", "") ?: "", prefs.getInt("proxy_port", 0),
+            prefs.getString("proxy_user", "") ?: "", prefs.getString("proxy_pass", "") ?: "",
+        )
         _dynamicColor.value = prefs.getBoolean("dynamic_color", false)
         _lastTarget.value = prefs.getString("last_target", null)
         _onboarded.value = prefs.getBoolean("onboarded", false)
@@ -105,7 +163,12 @@ object Settings {
     fun setAutoTarget(v: AutoTarget) { _autoTarget.value = v; prefs.edit().putString("auto_target", v.name).apply() }
     fun setProtoPref(v: ProtoPref) { _protoPref.value = v; prefs.edit().putString("proto", v.name).apply() }
     fun setAllowLan(v: Boolean) { _allowLan.value = v; prefs.edit().putBoolean("allow_lan", v).apply() }
-    fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }
+    fun setStyle(v: ThemeStyle) { _style.value = v; prefs.edit().putString("style", v.name).apply() }
+    fun setProxy(v: ProxyConfig) {
+        _proxy.value = v
+        prefs.edit().putString("proxy_type", v.type.name).putString("proxy_host", v.host).putInt("proxy_port", v.port)
+            .putString("proxy_user", v.user).putString("proxy_pass", v.pass).apply()
+    }
     fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }
     fun setLastTarget(v: String?) { _lastTarget.value = v; prefs.edit().putString("last_target", v).apply() }
     fun setOnboarded() { _onboarded.value = true; prefs.edit().putBoolean("onboarded", true).apply() }
