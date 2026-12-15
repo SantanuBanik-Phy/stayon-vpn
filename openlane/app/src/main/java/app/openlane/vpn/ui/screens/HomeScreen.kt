@@ -117,6 +117,7 @@ fun HomeScreen(
     openServers: () -> Unit,
     openProxy: () -> Unit,
     openProton: () -> Unit,
+    openApps: () -> Unit = {},
 ) {
     val st by VpnController.status.collectAsState()
     val mode by Settings.homeMode.collectAsState()
@@ -129,7 +130,7 @@ fun HomeScreen(
         ModeSwitch(mode) { Settings.setHomeMode(it) }
         Spacer(Modifier.height(8.dp))
         when (mode) {
-            HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton)
+            HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps)
             HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy)
         }
         Text(
@@ -143,7 +144,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () -> Unit, openProton: () -> Unit) {
+private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () -> Unit, openProton: () -> Unit, openApps: () -> Unit) {
     val lastTarget by Settings.lastTarget.collectAsState()
     val favorites by Settings.favorites.collectAsState()
     val servers by ServerRepository.vpnGate.collectAsState()
@@ -193,6 +194,7 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
 
     LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers)
     if (selected.isProton) ProtonAccountLine(openProton)
+    SplitLine(openApps)
     Spacer(Modifier.height(12.dp))
 
     ConnectedDetails(vst, Mode.VPN)

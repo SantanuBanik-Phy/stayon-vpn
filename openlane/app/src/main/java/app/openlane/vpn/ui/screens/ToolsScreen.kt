@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -74,7 +75,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Unit = {}) {
+fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Unit = {
+    val splitMode by app.openlane.vpn.data.Settings.splitMode.collectAsState()
+    val splitApps by app.openlane.vpn.data.Settings.splitApps.collectAsState()}, openApps: () -> Unit = {}) {
     val protonInfo by app.openlane.vpn.data.ProtonAccount.info.collectAsState()
     val st by VpnController.status.collectAsState()
     val proxy by app.openlane.vpn.data.Settings.proxy.collectAsState()
@@ -235,6 +238,11 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Un
                 SettingRow(Icons.Rounded.Router, "Proxy", if (proxy.enabled) "Saved · ${proxy.label}" else "Not set up · proxy-only mode, or networks that block VPNs", onClick = openProxy)
                 SettingRow(Icons.Rounded.Router, "Proton VPN account",
                     if (protonInfo.saved) "Login saved · ${protonInfo.maskedUser}" else "Add your free Proton login", onClick = openProton)
+                SettingRow(Icons.AutoMirrored.Rounded.CallSplit, "Split tunnelling", when {
+                    splitMode == app.openlane.vpn.data.SplitMode.OFF || splitApps.isEmpty() -> "All apps use Openlane · tap to pick apps"
+                    splitMode == app.openlane.vpn.data.SplitMode.EXCLUDE -> "${splitApps.size} ${if (splitApps.size == 1) "app skips" else "apps skip"} the VPN"
+                    else -> "Only ${splitApps.size} ${if (splitApps.size == 1) "app uses" else "apps use"} the VPN"
+                }, onClick = openApps)
                 SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Connection log", "See every step, copy it for help", onClick = openLog)
             }
         }

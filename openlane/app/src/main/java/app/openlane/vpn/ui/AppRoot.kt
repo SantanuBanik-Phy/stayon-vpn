@@ -91,9 +91,10 @@ fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
                             openServers = { tab = "servers" },
                             openProxy = { sub = "proxy" },
                             openProton = { sub = "proton" },
+                            openApps = { sub = "apps" },
                         )
                         "servers" -> ServersScreen(onConnect = connectAndShow)
-                        "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" }, openProton = { sub = "proton" })
+                        "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" }, openProton = { sub = "proton" }, openApps = { sub = "apps" })
                         "settings" -> SettingsScreen(openApps = { sub = "apps" }, openLog = { sub = "log" }, openProxy = { sub = "proxy" },
                             openProton = { sub = "proton" })
                         "apps" -> AppsScreen(onBack = { sub = null })

@@ -226,11 +226,11 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                 RadioRow("All apps use the VPN", null, split == SplitMode.OFF) { Settings.setSplitMode(SplitMode.OFF) }
                 RadioRow("Skip the VPN for chosen apps", "Banking or local apps go direct", split == SplitMode.EXCLUDE) { Settings.setSplitMode(SplitMode.EXCLUDE) }
                 RadioRow("Only chosen apps use the VPN", "Everything else goes direct", split == SplitMode.INCLUDE) { Settings.setSplitMode(SplitMode.INCLUDE) }
-                if (split != SplitMode.OFF) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingRow(Icons.AutoMirrored.Rounded.CallSplit, "Choose apps",
-                        if (splitApps.isEmpty()) "No apps chosen yet" else "${splitApps.size} app${if (splitApps.size == 1) "" else "s"} chosen",
-                        onClick = openApps)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(Icons.AutoMirrored.Rounded.CallSplit, "Choose apps",
+                    if (splitApps.isEmpty()) "Tap to pick apps" else "${splitApps.size} app${if (splitApps.size == 1) "" else "s"} chosen",
+                    onClick = openApps) {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

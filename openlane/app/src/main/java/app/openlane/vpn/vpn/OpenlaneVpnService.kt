@@ -962,10 +962,14 @@ class OpenlaneVpnService : VpnService() {
                 dns.forEach { d -> runCatching { b.addDnsServer(d) } }
                 domains.forEach { d -> runCatching { b.addSearchDomain(d) } }
                 val apps = Settings.splitApps.value
+                var applied = 0
                 when (Settings.splitMode.value) {
-                    SplitMode.EXCLUDE -> apps.filter { it != packageName }.forEach { pkg -> runCatching { b.addDisallowedApplication(pkg) } }
-                    SplitMode.INCLUDE -> if (apps.isNotEmpty()) (apps + packageName).forEach { pkg -> runCatching { b.addAllowedApplication(pkg) } }
+                    SplitMode.EXCLUDE -> apps.filter { it != packageName }.forEach { pkg -> if (runCatching { b.addDisallowedApplication(pkg) }.isSuccess) applied++ }
+                    SplitMode.INCLUDE -> if (apps.isNotEmpty()) (apps + packageName).forEach { pkg -> if (runCatching { b.addAllowedApplication(pkg) }.isSuccess && pkg != packageName) applied++ }
                     SplitMode.OFF -> Unit
+                }
+                if (Settings.splitMode.value != SplitMode.OFF && apps.isNotEmpty()) {
+                    VpnController.log("Split tunnelling: ${Settings.splitMode.value.name.lowercase()} $applied of ${apps.size} chosen app(s)")
                 }
                 if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
                 val pfd = b.establish()

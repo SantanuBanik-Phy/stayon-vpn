@@ -215,6 +215,28 @@ adb shell input swipe 540 1800 540 700 900; sleep 3; shot 24-home-proton-countri
 adb shell input swipe 540 700 540 1800 900; sleep 1
 tap_text "Free servers"; sleep 2
 
+# ---- Split tunnelling: open the app picker, tick the first app, check it sticks (the next connects use it). ----
+adb shell am start -n $PKG/.MainActivity --es open apps >/dev/null; sleep 6
+shot 27-split-apps
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+xy=$(python3 - "$OUT/ui.xml" <<'PY2'
+import re, sys
+for node in re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8", errors="ignore").read()):
+    if 'checkable="true"' in node and 'checked="false"' in node:
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        x1, y1, x2, y2 = map(int, b.groups())
+        if y1 > 500: print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY2
+)
+split_apps_listed=0; split_ticked=0
+[ -n "$xy" ] && split_apps_listed=1 && adb shell input tap $xy && sleep 2
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb shell cat /sdcard/ui.xml | grep -q 'text="1 app chosen"' && split_ticked=1
+shot 28-split-ticked
+echo "split_apps_listed=$split_apps_listed split_ticked=$split_ticked" > "$OUT/split.txt"
+tap_text "Back"; sleep 2
+
 # ---- Proxy: save a real HTTP proxy, then a SOCKS5 one (both need a login). For each:
 #      1) VPN through the proxy, 2) proxy-only mode for the whole phone. ----
 proxy_setup() {  # $1 = label, $2 = chip text, $3 = link
@@ -303,6 +325,8 @@ mv -f "$OUT/ui.xml" "$OUT/last-ui.xml" 2>/dev/null || true
   echo "paused=$paused resumed=$resume_ok"
   cat "$OUT/proxy-test.txt" 2>/dev/null
   cat "$OUT/proton.txt" 2>/dev/null
+  cat "$OUT/split.txt" 2>/dev/null
+  grep -m2 "Split tunnelling:" "$OUT/openlane-log.txt"
   cat "$OUT/home-india.txt" 2>/dev/null
   grep "tunnel IP\|Proxy mode off\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS\|Proxy mode\|Proxy tunnel\|Proxy refused\|Proxy engine" "$OUT/openlane-log.txt"
 } | tee "$OUT/summary.txt"

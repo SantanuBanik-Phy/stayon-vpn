@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
@@ -319,3 +320,24 @@ fun ProtonAccountLine(openProton: () -> Unit) {
     }
 }
 
+
+/** One line on Home when split tunnelling is on, so it's never a surprise. Tap to change. */
+@Composable
+fun SplitLine(openApps: () -> Unit) {
+    val mode by app.openlane.vpn.data.Settings.splitMode.collectAsState()
+    val apps by app.openlane.vpn.data.Settings.splitApps.collectAsState()
+    if (mode == app.openlane.vpn.data.SplitMode.OFF || apps.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = openApps).padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.CallSplit, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        val n = apps.size
+        Text(
+            if (mode == app.openlane.vpn.data.SplitMode.EXCLUDE) "Split tunnelling: $n ${if (n == 1) "app skips" else "apps skip"} the VPN"
+            else "Split tunnelling: only $n ${if (n == 1) "app uses" else "apps use"} the VPN",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text("Change", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+    }
+}
