@@ -144,7 +144,9 @@ fun ToolsScreen(openLog: () -> Unit) {
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                speedErr = e.message ?: "Speed test failed."
+                                val m = e.message.orEmpty()
+                                speedErr = if (m.startsWith("Couldn't") || m.startsWith("The speed")) m
+                                    else "Speed test failed. Check the connection and try again."
                             } finally {
                                 speedJob = null
                             }

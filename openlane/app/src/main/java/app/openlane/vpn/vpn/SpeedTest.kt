@@ -26,6 +26,14 @@ object SpeedTest {
     )
 
     private const val BASE = "https://speed.cloudflare.com"
+
+    // Big public test files, tried in order if Cloudflare refuses (shared VPN exits get rate-limited).
+    private val DOWN_URLS = listOf(
+        "$BASE/__down?bytes=25000000",
+        "https://nbg1-speed.hetzner.com/100MB.bin",
+        "https://proof.ovh.net/files/100Mb.dat",
+    )
+    private val PING_URLS = listOf("$BASE/__down?bytes=0", "https://connectivitycheck.gstatic.com/generate_204")
     private const val DOWN_MS = 9000L
     private const val UP_MS = 7000L
 
@@ -35,20 +43,25 @@ object SpeedTest {
 
         // Ping: time to first byte of an empty response, 6 tries, drop the first (TLS warm-up).
         val samples = mutableListOf<Long>()
-        repeat(6) { i ->
-            coroutineContext.ensureActive()
-            val t0 = System.nanoTime()
-            val ok = runCatching {
-                val c = open("$BASE/__down?bytes=0")
-                try {
-                    c.inputStream.use { it.read() }
-                } finally {
-                    c.disconnect()
-                }
-            }.isSuccess
-            if (ok && i > 0) samples += (System.nanoTime() - t0) / 1_000_000
+        for (url in PING_URLS) {
+            repeat(6) { i ->
+                coroutineContext.ensureActive()
+                val t0 = System.nanoTime()
+                val ok = runCatching {
+                    val c = open(url)
+                    try {
+                        check(c.responseCode in 200..299)
+                        c.inputStream.use { it.read() }
+                    } finally {
+                        c.disconnect()
+                    }
+                }.isSuccess
+                if (ok && i > 0) samples += (System.nanoTime() - t0) / 1_000_000
+            }
+            if (samples.size >= 3) break
+            samples.clear()
         }
-        if (samples.isEmpty()) error("Couldn't reach the speed test server.")
+        if (samples.isEmpty()) throw java.io.IOException("Couldn't reach a speed test server. Check the connection and try again.")
         val sorted = samples.sorted()
         val ping = sorted[sorted.size / 2].toInt()
         val jitter = samples.zipWithNext { a, b -> kotlin.math.abs(a - b) }.average().takeIf { !it.isNaN() }?.toInt() ?: 0
@@ -56,11 +69,18 @@ object SpeedTest {
         onProgress(p)
 
         // Download: pull large chunks back to back for a fixed time.
+        var source = 0
         val down = timed(DOWN_MS, { bps, f -> onProgress(p.copy(liveBps = bps, fraction = f)) }) { deadline, count ->
             while (System.currentTimeMillis() < deadline) {
                 coroutineContext.ensureActive()
-                val c = open("$BASE/__down?bytes=25000000")
+                if (source >= DOWN_URLS.size) throw java.io.IOException("The speed test servers refused the download. Try again in a minute or switch server.")
+                val c = open(DOWN_URLS[source])
                 try {
+                    val code = runCatching { c.responseCode }.getOrDefault(-1)
+                    if (code !in 200..299) {
+                        source++
+                        continue
+                    }
                     c.inputStream.use { input ->
                         val buf = ByteArray(64 * 1024)
                         while (System.currentTimeMillis() < deadline) {
@@ -78,7 +98,7 @@ object SpeedTest {
         onProgress(p)
 
         // Upload: stream random-ish bytes in 4 MB posts.
-        val up = timed(UP_MS, { bps, f -> onProgress(p.copy(liveBps = bps, fraction = f)) }) { deadline, count ->
+        val up = runCatching { timed(UP_MS, { bps, f -> onProgress(p.copy(liveBps = bps, fraction = f)) }) { deadline, count ->
             val chunk = ByteArray(64 * 1024) { (it * 31).toByte() }
             while (System.currentTimeMillis() < deadline) {
                 coroutineContext.ensureActive()
@@ -106,7 +126,7 @@ object SpeedTest {
                     c.disconnect()
                 }
             }
-        }
+        } }.getOrNull()?.takeIf { it > 0 }
         p = p.copy(stage = Stage.DONE, upBps = up, liveBps = 0, fraction = 1f)
         onProgress(p)
         p
