@@ -75,9 +75,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Unit = {
+fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Unit = {}, openApps: () -> Unit = {}) {
     val splitMode by app.openlane.vpn.data.Settings.splitMode.collectAsState()
-    val splitApps by app.openlane.vpn.data.Settings.splitApps.collectAsState()}, openApps: () -> Unit = {}) {
+    val splitApps by app.openlane.vpn.data.Settings.splitApps.collectAsState()
     val protonInfo by app.openlane.vpn.data.ProtonAccount.info.collectAsState()
     val st by VpnController.status.collectAsState()
     val proxy by app.openlane.vpn.data.Settings.proxy.collectAsState()
