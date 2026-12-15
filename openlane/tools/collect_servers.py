@@ -9,6 +9,9 @@ import base64, concurrent.futures, re, socket, sys, time, urllib.request
 
 SOURCES = ["https://www.vpngate.net/api/iphone/", "http://www.vpngate.net/api/iphone/"]
 KEEP_MS = 36 * 3600 * 1000
+# Countries people ask for most and VPN Gate rarely shows: keep them for a week while they answer.
+PRIORITY = {"IN", "GB", "BD", "US"}
+PRIORITY_KEEP_MS = 7 * 24 * 3600 * 1000
 UA = {"User-Agent": "Mozilla/5.0 (OpenlaneCollector)"}
 
 
@@ -53,7 +56,7 @@ def main(prev_path, out_path, rounds):
                 continue
             at, line = raw.split("|", 1)
             info = parse(line)
-            if info and now - int(at) < KEEP_MS:
+            if info and now - int(at) < (PRIORITY_KEEP_MS if info["cc"] in PRIORITY else KEEP_MS):
                 seen[info["id"]] = [int(at), line, info]
     except FileNotFoundError:
         pass
@@ -89,7 +92,7 @@ def main(prev_path, out_path, rounds):
     for v, ok in zip(old, results):
         if ok:
             v[0] = now
-        elif now - v[0] > 6 * 3600 * 1000:
+        elif now - v[0] > (48 if v[2]["cc"] in PRIORITY else 6) * 3600 * 1000:
             del seen[v[2]["id"]]
             dropped += 1
     print("re-checked:", len(old), "alive:", sum(results), "dropped:", dropped)
