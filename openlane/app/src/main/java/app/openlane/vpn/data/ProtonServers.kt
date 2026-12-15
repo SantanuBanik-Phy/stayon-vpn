@@ -18,7 +18,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** One of Proton VPN's free OpenVPN servers. */
+/** One of Proton VPN's OpenVPN servers. [paid] ones need a paid Proton plan (Plus, Unlimited...). */
 data class ProtonServer(
     val name: String,
     val cc: String,
@@ -27,10 +27,11 @@ data class ProtonServer(
     val ip: String,
     val tcp: Boolean,
     val udp: Boolean,
+    val paid: Boolean = false,
 )
 
 /**
- * Proton VPN's free servers (10 countries). The list ships inside the app and is refreshed from
+ * Proton VPN's servers: the free ones (10 countries) and, for paid logins, every other country. The list ships inside the app and is refreshed from
  * Openlane's update channel. It holds no secrets: just addresses plus Proton's public CA and
  * tls-crypt key, which are the same in every Proton OpenVPN file. To connect, the person adds
  * their own Proton OpenVPN login ([ProtonAccount]).
@@ -39,6 +40,10 @@ object ProtonServers {
     const val CHANNEL_URL = "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/proton.json"
     /** Countries on Proton's free plan, nearest to South Asia first. */
     val FREE_COUNTRIES = listOf("SG", "JP", "NL", "US", "CA", "RO", "PL", "NO", "CH", "MX")
+    /** Paid countries shown first (the ones people here ask for most). */
+    val PAID_FIRST = listOf("IN", "BD", "GB", "SG", "US", "AE", "HK", "MY", "TH", "DE", "FR", "AU")
+    /** Hubs tried for "fastest anywhere" with a paid login (pinging all 100+ countries would take too long). */
+    private val PAID_HUBS = listOf("IN", "SG", "HK", "JP", "AE", "MY", "DE", "NL", "GB", "FR", "CH", "US", "CA", "AU")
     private const val UDP_PORT = 51820
     private const val TCP_PORT = 443
     private const val MAX_AGE_MS = 24 * 3600 * 1000L
@@ -73,14 +78,17 @@ object ProtonServers {
     /** Parses a proton.json; returns its timestamp (ms) or throws. */
     private fun load(text: String): Long {
         val o = JSONObject(text)
-        val arr = o.getJSONArray("servers")
-        val list = ArrayList<ProtonServer>(arr.length())
-        for (i in 0 until arr.length()) {
-            val s = arr.getJSONObject(i)
-            list += ProtonServer(
-                s.getString("name"), s.getString("cc").uppercase(), s.optString("city"), s.optString("host"),
-                s.getString("ip"), s.optBoolean("tcp", true), s.optBoolean("udp", true),
-            )
+        val list = ArrayList<ProtonServer>()
+        // "servers" = free servers (all that apps before 1.8 know about); "paid" = servers for paid plans.
+        for ((key, paid) in listOf("servers" to false, "paid" to true)) {
+            val arr = o.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                val s = arr.getJSONObject(i)
+                list += ProtonServer(
+                    s.getString("name"), s.getString("cc").uppercase(), s.optString("city"), s.optString("host"),
+                    s.getString("ip"), s.optBoolean("tcp", true), s.optBoolean("udp", true), paid,
+                )
+            }
         }
         val newCa = o.getString("ca")
         val newKey = o.getString("tlsCrypt")
@@ -124,20 +132,32 @@ object ProtonServers {
 
     // ---- grouping and ping ----
 
-    data class CountryGroup(val code: String, val servers: List<ProtonServer>, val bestPing: Int?, val cities: List<String>)
+    /** A country's Proton servers. [paidOnly] = no free servers there (needs a paid plan). */
+    data class CountryGroup(val code: String, val servers: List<ProtonServer>, val bestPing: Int?, val cities: List<String>, val paidOnly: Boolean)
 
+    /** Countries in display order: free countries first, then paid ones (India, Bangladesh, UK... first). */
     fun countries(list: List<ProtonServer> = _servers.value, ping: Map<String, Int> = _ping.value): List<CountryGroup> {
         val by = list.groupBy { it.cc }
-        val order = FREE_COUNTRIES + by.keys.filter { it !in FREE_COUNTRIES }.sorted()
+        val rest = by.keys.filter { it !in FREE_COUNTRIES && it !in PAID_FIRST }.sortedBy { Countries.name(it) }
+        val order = (FREE_COUNTRIES + PAID_FIRST + rest).distinct()
         return order.mapNotNull { cc ->
             val s = by[cc] ?: return@mapNotNull null
-            CountryGroup(cc, s, s.mapNotNull { ping[it.name] }.minOrNull(), s.map { it.city }.filter { it.isNotBlank() }.distinct())
+            CountryGroup(cc, s, s.mapNotNull { ping[it.name] }.minOrNull(), s.map { it.city }.filter { it.isNotBlank() }.distinct(), s.all { it.paid })
         }
     }
 
+    /** Whether the saved login may use [s]: free servers always; paid ones unless the plan is known to be free. */
+    fun usable(s: ProtonServer, plan: ProtonPlan = ProtonAccount.plan.value) = !s.paid || plan != ProtonPlan.FREE
+
+    val paidCount: Int get() = _servers.value.count { it.paid }
+    val countryCount: Int get() = _servers.value.map { it.cc }.distinct().size
+
     /** Pings servers from this phone; by default up to 4 per country so every country gets a number quickly. */
     suspend fun measure(only: List<ProtonServer>? = null) = coroutineScope {
-        val pick = only ?: _servers.value.groupBy { it.cc }.values.flatMap { it.shuffled().take(4) }
+        val plan = ProtonAccount.plan.value
+        // Free countries: up to 4 each. Paid-only countries: 2 each, and only when the plan may use them.
+        val pick = only ?: _servers.value.filter { usable(it, plan) }.groupBy { it.cc }.values
+            .flatMap { g -> g.shuffled().take(if (g.all { it.paid }) 2 else 4) }
         if (pick.isEmpty()) return@coroutineScope
         _pinging.value = true
         try {
@@ -201,6 +221,7 @@ object ProtonServers {
             config = cfg,
             proton = true,
             city = p.city,
+            protonPaid = p.paid,
         )
     }
 
@@ -217,7 +238,14 @@ object ProtonServers {
             is Target.Single -> first?.countryCode
             else -> null
         }
-        val pool = all.filter { (code == null || it.cc == code) && it.name != first?.name }
+        val plan = ProtonAccount.plan.value
+        val inPlace = all.filter { (code == null || it.cc == code) && it.name != first?.name }
+        // Paid plan: every server. Otherwise free servers, unless the country only has paid ones
+        // (then try them: a paid login gets in and the plan is learnt, a free one gets a clear message).
+        val pool = when {
+            plan == ProtonPlan.PAID -> if (code == null) inPlace.filter { it.cc in PAID_HUBS || !it.paid } else inPlace
+            else -> inPlace.filter { !it.paid }.ifEmpty { if (code != null) inPlace else emptyList() }
+        }
         val good = pool.filterNot { isBad(it.name) }.ifEmpty { pool }
         // Known-fast first, then unmeasured ones in random order (spreads people over servers).
         val ranked = good.filter { ping[it.name] != null }.sortedBy { ping[it.name] } + good.filter { ping[it.name] == null }.shuffled()
@@ -249,7 +277,12 @@ object ProtonServers {
             is Target.Single -> byId(target.serverId)?.countryCode
             else -> null
         }
-        val pool = _servers.value.filter { code == null || it.cc == code }
-        return if (code == null) pool.groupBy { it.cc }.values.flatMap { it.shuffled().take(3) } else pool.shuffled().take(16)
+        val plan = ProtonAccount.plan.value
+        val inPlace = _servers.value.filter { code == null || it.cc == code }
+        val pool = when {
+            plan == ProtonPlan.PAID -> if (code == null) inPlace.filter { it.cc in PAID_HUBS || !it.paid } else inPlace
+            else -> inPlace.filter { !it.paid }.ifEmpty { if (code != null) inPlace else emptyList() }
+        }
+        return if (code == null) pool.groupBy { it.cc }.values.flatMap { it.shuffled().take(if (plan == ProtonPlan.PAID) 2 else 3) } else pool.shuffled().take(16)
     }
 }

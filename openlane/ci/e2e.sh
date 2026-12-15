@@ -97,6 +97,8 @@ adb logcat -c
 web_check "$OUT/baseline-no-vpn"
 grep -q "^HTTP/1" "$OUT/baseline-no-vpn-name.txt" && echo "baseline_web=1" > "$OUT/proxy-test.txt" || echo "baseline_web=0" > "$OUT/proxy-test.txt"
 
+# Start in dark mode (the app follows the phone until someone picks Light or Dark).
+adb shell cmd uimode night yes 2>/dev/null || true
 adb shell am start -W -n $PKG/.MainActivity
 sleep 12
 tap_text "__close_system_dialogs__" >/dev/null   # only closes an emulator "isn't responding" dialog, if any
@@ -163,6 +165,18 @@ tap_text "Settings"; sleep 3
 tap_text "Frost"; sleep 3; shot 11-settings-frost
 tap_text "Neon"; sleep 3; shot 12-settings-neon
 tap_text "Aurora"; sleep 2
+
+# ---- Light mode: one tap on the sun in the home header, then each tab ----
+tap_text "VPN"; sleep 2
+tap_text "Light mode"; sleep 3; shot 30-light-home
+tap_text "Locations"; sleep 4; shot 31-light-locations
+tap_text "Tools"; sleep 3; shot 32-light-tools
+tap_text "Settings"; sleep 3; shot 33-light-settings
+adb shell input swipe 540 1600 540 900 600; sleep 2; shot 34-light-settings-look
+tap_text "Ocean"; sleep 3; shot 35-light-ocean
+tap_text "Aurora"; sleep 2
+tap_text "Dark"; sleep 3; shot 36-settings-dark-again
+adb shell input swipe 540 900 540 1600 600; sleep 1
 
 # ---- Language, glass and the India list on the home screen ----
 tap_text "Settings"; sleep 2

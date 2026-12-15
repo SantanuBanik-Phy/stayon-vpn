@@ -1,6 +1,11 @@
 package app.openlane.vpn.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import app.openlane.vpn.ui.theme.LocalPalette
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,21 +43,30 @@ fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conten
     ) { content() }
 }
 
+/** Section heading: a short gradient bar and a spaced-out label. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        app.openlane.vpn.data.I18n.tr(text).uppercase(Locale.getDefault()),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 1.2.sp,
-        modifier = modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp),
-    )
+    val pal = LocalPalette.current
+    Row(modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(Brush.verticalGradient(pal.gradient)))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            app.openlane.vpn.data.I18n.tr(text).uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = 1.4.sp,
+        )
+    }
 }
 
+/** A rounded icon tile with a soft gradient of [tint] and a thin edge. */
 @Composable
 fun IconBadge(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary, size: Int = 40) {
+    val shape = RoundedCornerShape((size * 0.34f).dp)
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.14f)),
+        Modifier.size(size.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.08f))))
+            .border(1.dp, tint.copy(alpha = 0.28f), shape),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = tint, modifier = Modifier.size((size * 0.55).dp)) }
 }
@@ -118,8 +132,8 @@ fun StatTile(modifier: Modifier, icon: ImageVector, label: String, value: String
     AppCard(modifier) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+                IconBadge(icon, tint, 26)
+                Spacer(Modifier.width(8.dp))
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -130,8 +144,9 @@ fun StatTile(modifier: Modifier, icon: ImageVector, label: String, value: String
 @Composable
 fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primary) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.15f)).padding(horizontal = 9.dp, vertical = 3.dp)
-    ) { Text(text, color = color, style = MaterialTheme.typography.labelSmall) }
+        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.15f))
+            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp)
+    ) { Text(text, color = color, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) }
 }
 
 object Fmt {

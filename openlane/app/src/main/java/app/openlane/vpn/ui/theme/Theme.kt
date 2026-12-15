@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.ThemeStyle
+import app.openlane.vpn.data.Appearance
 
 val Mint = Color(0xFF3DF5C8)
 val Azure = Color(0xFF4C7DFF)
@@ -55,34 +56,69 @@ data class Palette(
 
 private fun c(v: Long) = Color(v)
 
-val Palettes: Map<ThemeStyle, Palette> = listOf(
-    Palette(ThemeStyle.AURORA, true, listOf(c(0xFF050817), c(0xFF0A0F2C), c(0xFF120B2E)),
-        listOf(Violet, Azure, c(0xFFFF4FA3), Violet), Mint, Azure, Violet),
-    Palette(ThemeStyle.MIDNIGHT, true, listOf(Color.Black, Color.Black, c(0xFF04050B)),
-        listOf(c(0xFF1E3A8A), c(0xFF0891B2), c(0xFF4C1D95), c(0xFF1E40AF)), c(0xFF22E4FF), c(0xFF3B82F6), c(0xFF8B5CF6), glowAlpha = 0.32f),
-    Palette(ThemeStyle.OCEAN, true, listOf(c(0xFF021526), c(0xFF03233C), c(0xFF052E4C)),
-        listOf(c(0xFF0077B6), c(0xFF00B4D8), c(0xFF48CAE4), c(0xFF023E8A)), c(0xFF2EF2E0), c(0xFF38BDF8), c(0xFF6366F1)),
-    Palette(ThemeStyle.SUNSET, true, listOf(c(0xFF170A1F), c(0xFF2A0D2C), c(0xFF3A1222)),
-        listOf(c(0xFFFF6B6B), c(0xFFFF8E3C), c(0xFFD63384), c(0xFF7B2CBF)), c(0xFFFFB86B), c(0xFFFF5E8A), c(0xFFB44CFF)),
-    Palette(ThemeStyle.EMERALD, true, listOf(c(0xFF03130C), c(0xFF072319), c(0xFF0A2B1D)),
-        listOf(c(0xFF10B981), c(0xFF14B8A6), c(0xFF84CC16), c(0xFF0F766E)), c(0xFF6CFFB0), c(0xFF2DD4BF), c(0xFFC6F432)),
-    Palette(ThemeStyle.ROYAL, true, listOf(c(0xFF0D0905), c(0xFF191108), c(0xFF140E22)),
-        listOf(c(0xFFD4A017), c(0xFFB45309), c(0xFF6D28D9), c(0xFFA16207)), c(0xFFFFD37A), c(0xFFF59E0B), c(0xFFC084FC), glowAlpha = 0.45f),
-    Palette(ThemeStyle.NEON, true, listOf(c(0xFF0A0014), c(0xFF12001F), c(0xFF00101A)),
-        listOf(c(0xFFFF00C8), c(0xFF00E5FF), c(0xFF7C3AED), c(0xFFFF2BD6)), c(0xFFFF3FD8), c(0xFF00F0FF), c(0xFFF9F871), glowAlpha = 0.5f),
-    Palette(ThemeStyle.FROST, false, listOf(c(0xFFEFF3FF), c(0xFFF4F0FF), c(0xFFEAF7FF)),
-        listOf(Violet, Azure, c(0xFFFF4FA3), Violet), c(0xFF00866E), c(0xFF3557D6), c(0xFF7C3AED)),
-    Palette(ThemeStyle.BLOSSOM, false, listOf(c(0xFFFFF1F5), c(0xFFFDF2FF), c(0xFFFFF7ED)),
-        listOf(c(0xFFF472B6), c(0xFFC084FC), c(0xFFFDBA74), c(0xFFFB7185)), c(0xFFDB2777), c(0xFF9333EA), c(0xFFF97316)),
+private fun pal(style: ThemeStyle, dark: Boolean, base: List<Long>, glow: List<Long>, acc: List<Long>, glowAlpha: Float? = null) =
+    Palette(style, dark, base.map(::c), glow.map(::c), c(acc[0]), c(acc[1]), c(acc[2]), glowAlpha ?: if (dark) 0.55f else 0.36f)
+
+/** Dark versions of every colour theme. */
+val DarkPalettes: Map<ThemeStyle, Palette> = listOf(
+    pal(ThemeStyle.AURORA, true, listOf(0xFF050817, 0xFF0A0F2C, 0xFF120B2E),
+        listOf(0xFF8B5CF6, 0xFF4C7DFF, 0xFFFF4FA3, 0xFF8B5CF6), listOf(0xFF3DF5C8, 0xFF4C7DFF, 0xFF8B5CF6)),
+    pal(ThemeStyle.MIDNIGHT, true, listOf(0xFF000000, 0xFF000000, 0xFF04050B),
+        listOf(0xFF1E3A8A, 0xFF0891B2, 0xFF4C1D95, 0xFF1E40AF), listOf(0xFF22E4FF, 0xFF3B82F6, 0xFF8B5CF6), 0.32f),
+    pal(ThemeStyle.OCEAN, true, listOf(0xFF021526, 0xFF03233C, 0xFF052E4C),
+        listOf(0xFF0077B6, 0xFF00B4D8, 0xFF48CAE4, 0xFF023E8A), listOf(0xFF2EF2E0, 0xFF38BDF8, 0xFF6366F1)),
+    pal(ThemeStyle.SUNSET, true, listOf(0xFF170A1F, 0xFF2A0D2C, 0xFF3A1222),
+        listOf(0xFFFF6B6B, 0xFFFF8E3C, 0xFFD63384, 0xFF7B2CBF), listOf(0xFFFFB86B, 0xFFFF5E8A, 0xFFB44CFF)),
+    pal(ThemeStyle.EMERALD, true, listOf(0xFF03130C, 0xFF072319, 0xFF0A2B1D),
+        listOf(0xFF10B981, 0xFF14B8A6, 0xFF84CC16, 0xFF0F766E), listOf(0xFF6CFFB0, 0xFF2DD4BF, 0xFFC6F432)),
+    pal(ThemeStyle.ROYAL, true, listOf(0xFF0D0905, 0xFF191108, 0xFF140E22),
+        listOf(0xFFD4A017, 0xFFB45309, 0xFF6D28D9, 0xFFA16207), listOf(0xFFFFD37A, 0xFFF59E0B, 0xFFC084FC), 0.45f),
+    pal(ThemeStyle.NEON, true, listOf(0xFF0A0014, 0xFF12001F, 0xFF00101A),
+        listOf(0xFFFF00C8, 0xFF00E5FF, 0xFF7C3AED, 0xFFFF2BD6), listOf(0xFFFF3FD8, 0xFF00F0FF, 0xFFF9F871), 0.5f),
+    pal(ThemeStyle.FROST, true, listOf(0xFF06121F, 0xFF0A1A2E, 0xFF0E1F38),
+        listOf(0xFF38BDF8, 0xFF818CF8, 0xFF7DD3FC, 0xFF6366F1), listOf(0xFF7DD3FC, 0xFF60A5FA, 0xFFA78BFA), 0.42f),
+    pal(ThemeStyle.BLOSSOM, true, listOf(0xFF1A0A16, 0xFF240C1F, 0xFF1F0D24),
+        listOf(0xFFF472B6, 0xFFC084FC, 0xFFFB923C, 0xFFFB7185), listOf(0xFFF9A8D4, 0xFFD8B4FE, 0xFFFDBA74), 0.45f),
 ).associateBy { it.style }
 
-/** The palette for [style]; SYSTEM resolves to Aurora or Frost. */
-fun paletteFor(style: ThemeStyle, systemDark: Boolean): Palette = when (style) {
-    ThemeStyle.SYSTEM -> Palettes.getValue(if (systemDark) ThemeStyle.AURORA else ThemeStyle.FROST)
-    else -> Palettes.getValue(style)
+/** Light versions: soft pastel backdrops, deeper accents so text and buttons stay readable. */
+val LightPalettes: Map<ThemeStyle, Palette> = listOf(
+    pal(ThemeStyle.AURORA, false, listOf(0xFFEFF3FF, 0xFFF4F0FF, 0xFFEAF7FF),
+        listOf(0xFF8B5CF6, 0xFF4C7DFF, 0xFFFF4FA3, 0xFF8B5CF6), listOf(0xFF00866E, 0xFF3557D6, 0xFF7C3AED)),
+    pal(ThemeStyle.MIDNIGHT, false, listOf(0xFFF3F5FA, 0xFFECEFF6, 0xFFF4F4FA),
+        listOf(0xFF93C5FD, 0xFF67E8F9, 0xFFC4B5FD, 0xFF93C5FD), listOf(0xFF0E7490, 0xFF1D4ED8, 0xFF6D28D9), 0.3f),
+    pal(ThemeStyle.OCEAN, false, listOf(0xFFE6F7FB, 0xFFE9F5FF, 0xFFEAF2FF),
+        listOf(0xFF38BDF8, 0xFF22D3EE, 0xFF93C5FD, 0xFF60A5FA), listOf(0xFF0F8C83, 0xFF0369A1, 0xFF4F46E5)),
+    pal(ThemeStyle.SUNSET, false, listOf(0xFFFFF3EC, 0xFFFFEFF3, 0xFFFFF1E6),
+        listOf(0xFFFF8A80, 0xFFFFB074, 0xFFF472B6, 0xFFC084FC), listOf(0xFFD9480F, 0xFFE11D48, 0xFF9333EA)),
+    pal(ThemeStyle.EMERALD, false, listOf(0xFFECFDF5, 0xFFEFFBF6, 0xFFF3FCE8),
+        listOf(0xFF34D399, 0xFF2DD4BF, 0xFFBEF264, 0xFF5EEAD4), listOf(0xFF047857, 0xFF0F766E, 0xFF4D7C0F)),
+    pal(ThemeStyle.ROYAL, false, listOf(0xFFFFF9EB, 0xFFFFF6E5, 0xFFF7F1FF),
+        listOf(0xFFFCD34D, 0xFFFDBA74, 0xFFC4B5FD, 0xFFFDE68A), listOf(0xFFA16207, 0xFFB45309, 0xFF7E22CE)),
+    pal(ThemeStyle.NEON, false, listOf(0xFFFDF0FF, 0xFFF0FBFF, 0xFFFBF2FF),
+        listOf(0xFFF0ABFC, 0xFF67E8F9, 0xFFC4B5FD, 0xFFF9A8D4), listOf(0xFFC026D3, 0xFF0891B2, 0xFF7C3AED)),
+    pal(ThemeStyle.FROST, false, listOf(0xFFE8F4FF, 0xFFEEF6FF, 0xFFF2F8FF),
+        listOf(0xFF7DD3FC, 0xFFA5B4FC, 0xFFBAE6FD, 0xFF93C5FD), listOf(0xFF0369A1, 0xFF2563EB, 0xFF7C3AED)),
+    pal(ThemeStyle.BLOSSOM, false, listOf(0xFFFFF1F5, 0xFFFDF2FF, 0xFFFFF7ED),
+        listOf(0xFFF472B6, 0xFFC084FC, 0xFFFDBA74, 0xFFFB7185), listOf(0xFFDB2777, 0xFF9333EA, 0xFFF97316)),
+).associateBy { it.style }
+
+/** The colour themes people can pick (SYSTEM is only kept for old settings). */
+val ThemeChoices: List<ThemeStyle> = ThemeStyle.entries.filter { it != ThemeStyle.SYSTEM }
+
+/** The palette for [style] in dark or light. */
+fun palette(style: ThemeStyle, dark: Boolean): Palette {
+    val st = if (style == ThemeStyle.SYSTEM) ThemeStyle.AURORA else style
+    return (if (dark) DarkPalettes else LightPalettes).getValue(st)
 }
 
-val LocalPalette = staticCompositionLocalOf { Palettes.getValue(ThemeStyle.AURORA) }
+fun isDark(appearance: Appearance, systemDark: Boolean) = when (appearance) {
+    Appearance.SYSTEM -> systemDark
+    Appearance.DARK -> true
+    Appearance.LIGHT -> false
+}
+
+val LocalPalette = staticCompositionLocalOf { palette(ThemeStyle.AURORA, true) }
 
 private fun onColor(bg: Color) = if (bg.luminance() > 0.45f) Color(0xFF0B0D18) else Color.White
 
@@ -123,8 +159,14 @@ private fun schemeFor(p: Palette): ColorScheme {
         secondaryContainer = lerp(Color.White, p.accent2, 0.18f),
         onSecondaryContainer = lerp(p.accent2, Color.Black, 0.55f),
         tertiary = p.accent3,
+        onTertiary = Color.White,
         error = Color(0xFFD0294A),
         background = Color.Transparent,
+        onBackground = Color(0xFF12152B),
+        onSurface = Color(0xFF12152B),
+        onSurfaceVariant = Color(0xFF555B78),
+        outline = lerp(Color(0xFF9097B4), p.accent2, 0.15f),
+        outlineVariant = lerp(Color(0xFFDCE0EE), p.accent2, 0.12f),
         surface = lerp(mid, Color.White, 0.5f),
         surfaceVariant = lerp(mid, p.accent2, 0.08f),
         surfaceContainer = Color.White,
@@ -151,7 +193,8 @@ val MonoNumbers = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, 
 @Composable
 fun currentPalette(): Palette {
     val style by Settings.style.collectAsState()
-    return paletteFor(style, isSystemInDarkTheme())
+    val appearance by Settings.appearance.collectAsState()
+    return palette(style, isDark(appearance, isSystemInDarkTheme()))
 }
 
 @Composable

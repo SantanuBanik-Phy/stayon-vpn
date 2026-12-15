@@ -147,7 +147,11 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
         SectionTitle("Look & feel")
         AppCard {
             Column(Modifier.padding(vertical = 14.dp)) {
-                ThemeGallery(Modifier.padding(horizontal = 14.dp), columns = 5)
+                Text("Appearance", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+                app.openlane.vpn.ui.AppearancePicker(Modifier.padding(horizontal = 14.dp))
+                Spacer(Modifier.height(14.dp))
+                Text("Colour theme", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+                ThemeGallery(Modifier.padding(horizontal = 14.dp), columns = 4)
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(Icons.Rounded.BlurOn, "Glass effect", "Frosted see-through cards. Turn off for solid cards", glassOn, onChange = Settings::setGlassOn)
@@ -257,7 +261,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                     onClick = openProxy) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingRow(Icons.Rounded.Key, "Proton VPN account",
-                    if (protonInfo.saved) "Login saved (${protonInfo.maskedUser}), encrypted on this phone" else "Add your free Proton login to use Proton's free servers",
+                    if (protonInfo.saved) "Login saved (${protonInfo.maskedUser}), encrypted on this phone" else "Add your Proton login: free plan gets 10 countries, paid plans every country",
                     onClick = openProton) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (Build.VERSION.SDK_INT >= 33) {

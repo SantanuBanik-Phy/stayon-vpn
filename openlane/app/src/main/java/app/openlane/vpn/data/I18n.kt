@@ -47,6 +47,10 @@ object I18n {
         .replace("never", "কখনো না")
 
     private val PATTERNS: List<Pair<Regex, (List<String>) -> String>> = listOf(
+        Regex("""All (\d+) Proton countries""") to { g -> "প্রোটনের সব ${g[1]}টি দেশ" },
+        Regex("""Search (\d+) countries""") to { g -> "${g[1]}টি দেশ খুঁজুন" },
+        Regex("""(\d+) countries · tap for the fastest""") to { g -> "${g[1]}টি দেশ · দ্রুততমের জন্য ট্যাপ করুন" },
+        Regex("""(.+) needs Proton Plus""") to { g -> "${g[1]}-এর জন্য Proton Plus লাগবে" },
         Regex("""(\d+) countries · (\d+) servers · tap for the fastest""") to { g -> "${g[1]}টি দেশ · ${g[2]}টি সার্ভার · দ্রুততমটির জন্য চাপুন" },
         Regex("""Split tunnelling: (\d+) apps? skips? the VPN""") to { g -> "স্প্লিট টানেলিং: ${g[1]}টি অ্যাপ ভিপিএন বাদ দেয়" },
         Regex("""Split tunnelling: only (\d+) apps? uses? the VPN""") to { g -> "স্প্লিট টানেলিং: শুধু ${g[1]}টি অ্যাপ ভিপিএন ব্যবহার করে" },
@@ -102,6 +106,40 @@ object I18n {
     )
 
     private val BN: Map<String, String> = mapOf(
+        // 1.8
+        "Appearance" to "ধরন",
+        "Colour theme" to "রঙের থিম",
+        "Light" to "লাইট",
+        "Dark" to "ডার্ক",
+        "Light mode" to "লাইট মোড",
+        "Dark mode" to "ডার্ক মোড",
+        "Proton locations" to "প্রোটন লোকেশন",
+        "Proton countries" to "প্রোটনের দেশগুলো",
+        "Proton VPN servers" to "প্রোটন ভিপিএন সার্ভার",
+        "Proton VPN in Openlane" to "Openlane-এ প্রোটন ভিপিএন",
+        "Your Proton plan" to "আপনার প্রোটন প্ল্যান",
+        "Servers by country" to "দেশ অনুযায়ী সার্ভার",
+        "With a paid Proton plan" to "পেইড প্রোটন প্ল্যানে",
+        "Search country or city" to "দেশ বা শহর খুঁজুন",
+        "I have a paid plan" to "আমার পেইড প্ল্যান আছে",
+        "Your own login" to "আপনার নিজের লগইন",
+        "Plus / paid" to "প্লাস / পেইড",
+        "Free" to "ফ্রি",
+        "Your paid plan can use all of them." to "আপনার পেইড প্ল্যানে সবগুলো চালানো যাবে।",
+        "Free plan: the ones without a lock. The rest need Proton Plus." to "ফ্রি প্ল্যান: তালা ছাড়া দেশগুলো। বাকিগুলোর জন্য Proton Plus লাগবে।",
+        "Gold ones need a paid Proton plan. Openlane learns your plan the first time you connect." to "সোনালি দেশগুলোর জন্য পেইড প্রোটন প্ল্যান লাগে। প্রথমবার কানেক্ট করলেই Openlane আপনার প্ল্যান বুঝে নেয়।",
+        "Have Plus or Unlimited? Tap one: it unlocks everything by itself." to "Plus বা Unlimited আছে? একটিতে ট্যাপ করুন: সব নিজে থেকেই খুলে যাবে।",
+        "Your login is on Proton Free. Upgrade at Proton to unlock these." to "আপনার লগইন Proton Free-তে। এগুলো খুলতে Proton-এ আপগ্রেড করুন।",
+        "Needs a paid Proton plan. Set your plan to Auto or Plus if you upgraded." to "পেইড প্রোটন প্ল্যান লাগবে। আপগ্রেড করে থাকলে প্ল্যান Auto বা Plus করুন।",
+        "Add your Proton login (free or paid)" to "আপনার প্রোটন লগইন যোগ করুন (ফ্রি বা পেইড)",
+        "Add your Proton login: free plan gets 10 countries, paid plans every country" to "প্রোটন লগইন যোগ করুন: ফ্রি প্ল্যানে ১০টি দেশ, পেইড প্ল্যানে সব দেশ",
+        "Proton Free: 10 countries, including Singapore and Japan. A paid Proton plan unlocks every country, India and UK too." to "Proton Free: সিঙ্গাপুর ও জাপানসহ ১০টি দেশ। পেইড প্রোটন প্ল্যানে ভারত ও যুক্তরাজ্যসহ সব দেশ খুলে যায়।",
+        "Detect automatically" to "নিজে থেকে বুঝে নিন",
+        "Proton Free" to "Proton Free",
+        "Proton Plus / paid" to "Proton Plus / পেইড",
+        "Detecting: free countries work now. Tap a gold country to try it; if your plan allows it, every country unlocks." to "বোঝা হচ্ছে: ফ্রি দেশগুলো এখনই চলবে। সোনালি দেশে ট্যাপ করে দেখুন; প্ল্যানে থাকলে সব দেশ খুলে যাবে।",
+        "Proton Free: 10 countries. Upgraded? Pick Auto or Plus and connect to a paid country." to "Proton Free: ১০টি দেশ। আপগ্রেড করেছেন? Auto বা Plus বেছে পেইড দেশে কানেক্ট করুন।",
+        "Loading Proton servers…" to "প্রোটন সার্ভার লোড হচ্ছে…",
         // Navigation and home
         "VPN" to "ভিপিএন",
         "Locations" to "লোকেশন",

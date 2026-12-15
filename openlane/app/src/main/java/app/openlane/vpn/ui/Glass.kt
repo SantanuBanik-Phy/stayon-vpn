@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -157,6 +159,9 @@ fun GlassNavBar(items: List<NavItem>, selected: String, onSelect: (String) -> Un
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
+                    val bar by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 0.dp, label = "bar")
+                    Box(Modifier.width(bar).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Brush.horizontalGradient(pal.gradient)))
+                    Spacer(Modifier.height(4.dp))
                     Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                     Text(item.label, color = tint, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium))
                 }

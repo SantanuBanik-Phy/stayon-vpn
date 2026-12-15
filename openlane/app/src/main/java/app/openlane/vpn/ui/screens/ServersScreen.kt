@@ -210,8 +210,8 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
                         Text("🟣", fontSize = 24.sp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Proton VPN free servers", style = MaterialTheme.typography.titleMedium)
-                            Text("${protonCount.size} servers in 10 countries incl. Singapore & Japan · your own free login",
+                            Text("Proton VPN servers", style = MaterialTheme.typography.titleMedium)
+                            Text("${protonCount.map { it.cc }.distinct().size} countries incl. India, UK, Singapore · free plan 10, paid plans all · your own login",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("Open", style = MaterialTheme.typography.labelLarge, color = ProtonViolet)

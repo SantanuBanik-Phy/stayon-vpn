@@ -15,7 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -341,7 +343,7 @@ private fun Header(st: VpnStatus) {
     val pal = LocalPalette.current
     var themes by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        app.openlane.vpn.ui.OpenlaneLogo(size = 42.dp, shine = st.phase == Phase.CONNECTED)
+        app.openlane.vpn.ui.OpenlaneLogo(size = 42.dp, beat = st.phase == Phase.CONNECTED)
         Spacer(Modifier.width(10.dp))
         Column {
             Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
@@ -359,8 +361,18 @@ private fun Header(st: VpnStatus) {
         Spacer(Modifier.weight(1f))
         if (st.isActive && st.mode == Mode.PROXY) { Pill("PROXY", MaterialTheme.colorScheme.secondary); Spacer(Modifier.width(6.dp)) }
         else if (st.isActive && st.server?.proton == true) { Pill("PROTON", ProtonViolet); Spacer(Modifier.width(6.dp)) }
-        Pill("FREE", MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(4.dp))
+        // One tap between dark and light.
+        Box(
+            Modifier.size(38.dp).glass(CircleShape).clickable {
+                Settings.setAppearance(if (pal.dark) app.openlane.vpn.data.Appearance.LIGHT else app.openlane.vpn.data.Appearance.DARK)
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (pal.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                contentDescription = if (pal.dark) "Light mode" else "Dark mode",
+                tint = if (pal.dark) Color(0xFFFFD166) else MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(6.dp))
         Box(
             Modifier.size(38.dp).glass(CircleShape).clickable { themes = true },
             contentAlignment = Alignment.Center,
@@ -373,7 +385,9 @@ private fun Header(st: VpnStatus) {
                 Text("Applies instantly. More options in Settings.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
-                ThemeGallery(columns = 5)
+                app.openlane.vpn.ui.AppearancePicker()
+                Spacer(Modifier.height(14.dp))
+                ThemeGallery(columns = 4)
             }
         }
     }
@@ -399,10 +413,8 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
     val busy = st.phase == Phase.CONNECTING || st.phase == Phase.RECONNECTING
     val inf = rememberInfiniteTransition(label = "pulse")
     val sweep by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "sweep")
-    val pulse by inf.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "breath")
-    // While protected: a comet of light circles the ring and a sheen sweeps across the button.
-    val orbit by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "orbit")
-    val sheen by inf.animateFloat(-0.6f, 1.6f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sheen")
+    // While protected the button beats like a heart: lub-dub, then rest.
+    val beat by app.openlane.vpn.ui.rememberHeartbeat(st.phase == Phase.CONNECTED)
     val connected = st.phase == Phase.CONNECTED
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -410,10 +422,11 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2, size.height / 2)
                 val r = size.minDimension / 2
-                // soft glow
+                // soft glow (beats while protected)
+                val on = st.phase == Phase.CONNECTED
                 drawCircle(
-                    Brush.radialGradient(listOf(color.copy(alpha = if (st.phase == Phase.CONNECTED) 0.35f else 0.16f), Color.Transparent), c, r),
-                    radius = r * (if (st.phase == Phase.CONNECTED) pulse else 1f), center = c,
+                    Brush.radialGradient(listOf(color.copy(alpha = if (on) 0.26f + 0.34f * beat else 0.16f), Color.Transparent), c, r),
+                    radius = r * (if (on) 0.9f + 0.1f * beat else 1f), center = c,
                 )
                 drawCircle(color.copy(alpha = 0.18f), radius = r * 0.80f, center = c, style = Stroke(width = 2.dp.toPx()))
                 drawCircle(color.copy(alpha = 0.10f), radius = r * 0.94f, center = c, style = Stroke(width = 1.dp.toPx()))
@@ -428,26 +441,10 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                 } else if (st.phase == Phase.CONNECTED) {
                     drawCircle(Brush.sweepGradient(pal.gradient + pal.gradient.first(), c), radius = r * 0.80f, center = c,
                         style = Stroke(width = 4.dp.toPx()))
-                    // comet: a bright head with a fading tail running around the ring
-                    val ringBox = androidx.compose.ui.geometry.Size(r * 1.6f, r * 1.6f)
-                    val ringTl = Offset(c.x - r * 0.80f, c.y - r * 0.80f)
-                    rotate(orbit, c) {
-                        drawArc(
-                            Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, Color.White.copy(alpha = 0.9f)), c),
-                            startAngle = 0f, sweepAngle = 359f, useCenter = false, topLeft = ringTl, size = ringBox,
-                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                        val head = Offset(c.x + r * 0.80f, c.y)
-                        drawCircle(Brush.radialGradient(listOf(Color.White, pal.accent.copy(alpha = 0.6f), Color.Transparent), head, 14.dp.toPx()),
-                            radius = 14.dp.toPx(), center = head)
-                    }
-                    // small sparkles orbiting further out, slower and the other way
-                    for (i in 0 until 3) {
-                        val a = Math.toRadians((-orbit * 0.6f + i * 120f).toDouble())
-                        val p = Offset(c.x + (r * 0.92f) * kotlin.math.cos(a).toFloat(), c.y + (r * 0.92f) * kotlin.math.sin(a).toFloat())
-                        drawCircle(pal.accent2.copy(alpha = 0.85f), radius = 2.5.dp.toPx(), center = p)
-                        drawCircle(pal.accent2.copy(alpha = 0.25f), radius = 6.dp.toPx(), center = p)
-                    }
+                    // heartbeat echo: a bright ring that swells out and fades with each beat
+                    drawCircle(Brush.sweepGradient(pal.gradient + pal.gradient.first(), c), radius = r * (0.80f + 0.13f * beat), center = c,
+                        alpha = 0.65f * beat, style = Stroke(width = (3f + 5f * beat).dp.toPx()))
+                    drawCircle(Color.White.copy(alpha = 0.35f * beat), radius = r * 0.80f, center = c, style = Stroke(width = 2.dp.toPx()))
                 } else {
                     drawCircle(Brush.sweepGradient(pal.gradient + pal.accent, c), radius = r * 0.80f, center = c,
                         alpha = 0.55f, style = Stroke(width = 3.dp.toPx()))
@@ -455,6 +452,7 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
             }
             Box(
                 Modifier.size(140.dp)
+                    .graphicsLayer { val g = 1f + 0.045f * beat; scaleX = g; scaleY = g }
                     .then(
                         if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
                         else Modifier.glass(CircleShape, strong = true)
@@ -463,12 +461,11 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                         drawContent()
                         if (connected) {
                             val w = size.width
-                            // glossy top highlight + a moving diagonal sheen
-                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
+                            // glossy top highlight, and a flash of light on every beat
+                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent),
                                 Offset(w * 0.32f, w * 0.25f), w * 0.5f), radius = w / 2, center = Offset(w / 2, w / 2))
-                            val x = sheen * w
-                            drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f), Color.Transparent),
-                                Offset(x - w * 0.3f, 0f), Offset(x + w * 0.3f, w)), radius = w / 2, center = Offset(w / 2, w / 2))
+                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.38f * beat), Color.Transparent),
+                                Offset(w / 2, w / 2), w * 0.5f), radius = w / 2, center = Offset(w / 2, w / 2))
                         }
                     }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {

@@ -17,7 +17,10 @@ enum class DnsMode(val label: String, val servers: List<String>, val blurb: Stri
 
 enum class SplitMode { OFF, EXCLUDE, INCLUDE }
 enum class ProtoPref { ANY, TCP, UDP }
-/** Look of the app. SYSTEM follows the phone: Aurora at night, Frost by day. */
+/** Dark or light screens (or follow the phone). Works with every colour theme. */
+enum class Appearance(val label: String) { SYSTEM("Auto"), DARK("Dark"), LIGHT("Light") }
+
+/** Colour theme of the app. Each one has a dark and a light version (see [Appearance]). SYSTEM is old and means Aurora. */
 enum class ThemeStyle(val label: String) {
     SYSTEM("Auto"), AURORA("Aurora"), MIDNIGHT("Midnight"), OCEAN("Ocean"), SUNSET("Sunset"),
     EMERALD("Emerald"), ROYAL("Gold"), NEON("Neon"), FROST("Frost"), BLOSSOM("Blossom"),
@@ -97,6 +100,7 @@ object Settings {
     private val _protoPref = flow(ProtoPref.ANY); val protoPref: StateFlow<ProtoPref> = _protoPref.asStateFlow()
     private val _allowLan = flow(false); val allowLan: StateFlow<Boolean> = _allowLan.asStateFlow()
     private val _style = flow(ThemeStyle.AURORA); val style: StateFlow<ThemeStyle> = _style.asStateFlow()
+    private val _appearance = flow(Appearance.SYSTEM); val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
     private val _proxy = flow(ProxyConfig.NONE); val proxy: StateFlow<ProxyConfig> = _proxy.asStateFlow()
     /** Frosted see-through cards. Off = solid cards. */
     private val _glassOn = flow(true); val glassOn: StateFlow<Boolean> = _glassOn.asStateFlow()
@@ -138,6 +142,14 @@ object Settings {
         _allowLan.value = prefs.getBoolean("allow_lan", false)
         _style.value = prefs.getString("style", null)?.let { enumOr(it, ThemeStyle.AURORA) }
             ?: when (prefs.getString("theme", null)) { "LIGHT" -> ThemeStyle.FROST; "SYSTEM" -> ThemeStyle.SYSTEM; else -> ThemeStyle.AURORA }
+        // 1.8 split dark/light from the colour theme. Keep what people had: Frost and Blossom were the light themes.
+        _appearance.value = prefs.getString("appearance", null)?.let { enumOr(it, Appearance.SYSTEM) } ?: when {
+            !prefs.contains("style") && !prefs.contains("theme") -> Appearance.SYSTEM
+            _style.value == ThemeStyle.FROST || _style.value == ThemeStyle.BLOSSOM -> Appearance.LIGHT
+            _style.value == ThemeStyle.SYSTEM -> Appearance.SYSTEM
+            else -> Appearance.DARK
+        }
+        if (_style.value == ThemeStyle.SYSTEM) _style.value = ThemeStyle.AURORA
         _language.value = enumOr(prefs.getString("language", null), AppLanguage.AUTO)
         I18n.lang = _language.value
         _glassOn.value = prefs.getBoolean("glass_on", true)
@@ -200,6 +212,7 @@ object Settings {
     fun setMotion(v: Boolean) { _motion.value = v; prefs.edit().putBoolean("motion", v).apply() }
     fun setHomeCountry(v: String) { _homeCountry.value = v; prefs.edit().putString("home_country", v).apply() }
     fun setStyle(v: ThemeStyle) { _style.value = v; prefs.edit().putString("style", v.name).apply() }
+    fun setAppearance(v: Appearance) { _appearance.value = v; prefs.edit().putString("appearance", v.name).apply() }
     fun setProxy(v: ProxyConfig) {
         _proxy.value = v
         val pass = if (v.pass.isEmpty()) "" else SecretBox.seal(v.pass) ?: v.pass

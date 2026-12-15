@@ -242,7 +242,7 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Un
                 else if (st.isActive && app.openlane.vpn.data.Settings.vpnProxy() != null) Detail(Icons.Rounded.Router, "Through proxy", proxy.label)
                 SettingRow(Icons.Rounded.Router, "Proxy", if (proxy.enabled) "Saved · ${proxy.label}" else "Not set up · proxy-only mode, or networks that block VPNs", onClick = openProxy)
                 SettingRow(Icons.Rounded.Router, "Proton VPN account",
-                    if (protonInfo.saved) "Login saved · ${protonInfo.maskedUser}" else "Add your free Proton login", onClick = openProton)
+                    if (protonInfo.saved) "Login saved · ${protonInfo.maskedUser}" else "Add your Proton login (free or paid)", onClick = openProton)
                 SettingRow(Icons.AutoMirrored.Rounded.CallSplit, "Split tunnelling", when {
                     splitMode == app.openlane.vpn.data.SplitMode.OFF || splitApps.isEmpty() -> "All apps use Openlane · tap to pick apps"
                     splitMode == app.openlane.vpn.data.SplitMode.EXCLUDE -> "${splitApps.size} ${if (splitApps.size == 1) "app skips" else "apps skip"} the VPN"

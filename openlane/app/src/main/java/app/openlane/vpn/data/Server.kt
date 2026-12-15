@@ -26,6 +26,8 @@ data class Server(
     /** A Proton VPN free server (needs the person's own Proton login). */
     val proton: Boolean = false,
     val city: String = "",
+    /** A Proton server for paid plans only (Plus, Unlimited...). */
+    val protonPaid: Boolean = false,
 ) {
     val flag: String get() = Countries.flag(countryCode)
     val speedMbps: Double get() = speedBps / 1_000_000.0
@@ -41,7 +43,7 @@ sealed class Target {
     data object Best : Target()
     data class Country(val code: String) : Target()
     data class Single(val serverId: String) : Target()
-    /** Proton VPN free servers: fastest in [code], or fastest anywhere when null. */
+    /** Proton VPN servers (free, or every country with a paid login): fastest in [code], or fastest anywhere when null. */
     data class Proton(val code: String?) : Target()
 
     val isProton: Boolean get() = this is Proton || (this is Single && serverId.startsWith("pv:"))

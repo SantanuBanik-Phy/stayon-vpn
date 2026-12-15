@@ -453,7 +453,7 @@ class OpenlaneVpnService : VpnService() {
             rounds++
             if (proton) {
                 if (heldTun == null) {
-                    VpnController.update { it.copy(detail = "Loading Proton's free servers…") }
+                    VpnController.update { it.copy(detail = "Loading Proton servers…") }
                     runCatching { ProtonServers.refreshIfStale() }
                 }
                 if (!ProtonServers.ready) {
@@ -506,6 +506,15 @@ class OpenlaneVpnService : VpnService() {
                     SessionResult.AUTH -> {
                         if (server.proton) {
                             // A wrong login fails on every server: stop here instead of trying them all.
+                            if (server.protonPaid && ProtonAccount.plan.value != app.openlane.vpn.data.ProtonPlan.PAID) {
+                                if (ProtonAccount.loginWorks) {
+                                    // This login works on free servers, so the refusal is the plan.
+                                    ProtonAccount.setPlan(app.openlane.vpn.data.ProtonPlan.FREE)
+                                    VpnController.log("Proton: ${server.countryName} needs a paid plan; this login is on Proton Free")
+                                    fail(PROTON_NEEDS_PAID)
+                                } else fail(PROTON_AUTH_FAILED_PAID)
+                                return
+                            }
                             fail(PROTON_AUTH_FAILED)
                             return
                         }
@@ -770,6 +779,11 @@ class OpenlaneVpnService : VpnService() {
                     error = null, blocking = false)
             }
             VpnController.log("Connected to ${server.name} (${server.countryName}), tunnel IP $localIp")
+            if (server.proton) {
+                val before = ProtonAccount.plan.value
+                ProtonAccount.connected(server.protonPaid)
+                if (before != ProtonAccount.plan.value) VpnController.log("Proton: paid plan detected, all countries unlocked")
+            }
             notifyStatus(force = true)
         }
 
@@ -1086,6 +1100,11 @@ class OpenlaneVpnService : VpnService() {
         const val PROTON_NO_LOGIN = "Add your Proton VPN login first: Settings → Proton VPN account. Proton's free servers need your own free Proton account."
         const val PROTON_AUTH_FAILED = "Proton didn't accept your login. Use the OpenVPN / IKEv2 username and password from account.protonvpn.com (not your Proton email). " +
             "A free account can only be connected on one device at a time."
+
+        const val PROTON_NEEDS_PAID = "This country needs a paid Proton plan (VPN Plus or Unlimited). Your login works on Proton's free countries: " +
+            "Singapore, Japan, USA, Netherlands and more. If you upgrade, tap \"I have a paid plan\" in Proton VPN account."
+        const val PROTON_AUTH_FAILED_PAID = "Proton didn't let this login in. This country needs a paid Proton plan (VPN Plus or Unlimited), " +
+            "or the login is wrong: use the OpenVPN / IKEv2 username and password from account.protonvpn.com (not your Proton email)."
 
         fun fmtRate(bps: Long): String = fmtBytes(bps) + "/s"
 

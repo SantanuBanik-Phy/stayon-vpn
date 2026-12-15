@@ -69,6 +69,21 @@ import app.openlane.vpn.data.HomeMode
 import app.openlane.vpn.data.I18n
 import app.openlane.vpn.data.ProtonAccount
 import app.openlane.vpn.data.ProtonServers
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import app.openlane.vpn.data.ProtonPlan
 import app.openlane.vpn.data.ProxyConfig
 import app.openlane.vpn.data.Target
 import app.openlane.vpn.data.VpnProvider
@@ -129,7 +144,7 @@ fun ProviderSwitch(provider: VpnProvider, onProvider: (VpnProvider) -> Unit) {
         ProviderChip(Modifier.weight(1f), "⚡", "Free servers", "No account", provider == VpnProvider.FREE, MaterialTheme.colorScheme.primary) {
             onProvider(VpnProvider.FREE)
         }
-        ProviderChip(Modifier.weight(1f), "🟣", "Proton VPN", "Your free login", provider == VpnProvider.PROTON, ProtonViolet) {
+        ProviderChip(Modifier.weight(1f), "🟣", "Proton VPN", "Your own login", provider == VpnProvider.PROTON, ProtonViolet) {
             onProvider(VpnProvider.PROTON)
         }
     }
@@ -165,7 +180,7 @@ fun ProtonSetupCard(openProton: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Add your Proton VPN login", style = MaterialTheme.typography.titleMedium)
-                    Text("Free Proton servers in 10 countries, including Singapore and Japan.",
+                    Text("Proton Free: 10 countries, including Singapore and Japan. A paid Proton plan unlocks every country, India and UK too.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -181,24 +196,31 @@ fun ProtonSetupCard(openProton: () -> Unit) {
     }
 }
 
-/** Proton's free countries as tiles with live ping; tap one to connect to its fastest server. */
+/** Proton countries as tiles with live ping; tap one to connect to its fastest server. A paid plan unlocks every country. */
 @Composable
 fun ProtonCountryGrid(onConnect: (Target) -> Unit, active: Boolean) {
     val servers by ProtonServers.servers.collectAsState()
     val ping by ProtonServers.ping.collectAsState()
     val pinging by ProtonServers.pinging.collectAsState()
+    val plan by ProtonAccount.plan.collectAsState()
     val scope = rememberCoroutineScope()
     val groups = ProtonServers.countries(servers, ping)
-    LaunchedEffect(servers.size) {
-        if (!active && servers.isNotEmpty() && ping.isEmpty()) runCatching { ProtonServers.measure() }
+    var showAll by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(servers.size, plan) {
+        if (!active && servers.isNotEmpty()) runCatching { ProtonServers.measure() }
+    }
+    val pick: (ProtonServers.CountryGroup) -> Unit = { g ->
+        if (g.paidOnly && plan == ProtonPlan.FREE) locked = g.code else onConnect(Target.Proton(g.code))
     }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Proton free locations", style = MaterialTheme.typography.titleSmall)
-            Text("${groups.size} countries · ${servers.size} servers · tap for the fastest",
+            Text("Proton locations", style = MaterialTheme.typography.titleSmall)
+            Text("${groups.size} countries · tap for the fastest",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (pinging) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        PlanPill(plan)
+        if (pinging) CircularProgressIndicator(Modifier.padding(start = 8.dp).size(18.dp), strokeWidth = 2.dp)
         else IconButton(onClick = { scope.launch { runCatching { ProtonServers.measure() } } }) {
             Icon(Icons.Rounded.NetworkCheck, "Test ping", tint = MaterialTheme.colorScheme.primary)
         }
@@ -208,20 +230,85 @@ fun ProtonCountryGrid(onConnect: (Target) -> Unit, active: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
         return
     }
-    val best = groups.mapNotNull { g -> g.bestPing?.let { g to it } }.minByOrNull { it.second }
+    val best = groups.filter { !it.paidOnly || plan == ProtonPlan.PAID }.mapNotNull { g -> g.bestPing?.let { g to it } }.minByOrNull { it.second }
     ProtonTile(Modifier.fillMaxWidth(), "⚡", "Fastest Proton server",
         best?.let { "Right now: ${Countries.shortName(it.first.code)}" } ?: "Picked by ping from your phone", best?.second, highlight = true) {
         onConnect(Target.Proton(null))
     }
     Spacer(Modifier.height(10.dp))
-    groups.chunked(2).forEach { pair ->
+    val byCode = groups.associateBy { it.code }
+    val tiles: List<ProtonServers.CountryGroup>
+    val extra: List<ProtonServers.CountryGroup>
+    if (plan == ProtonPlan.PAID) {
+        tiles = (ProtonServers.PAID_FIRST + ProtonServers.FREE_COUNTRIES).distinct().mapNotNull { byCode[it] }.take(12)
+        extra = emptyList()
+    } else {
+        tiles = groups.filter { !it.paidOnly }
+        extra = ProtonServers.PAID_FIRST.mapNotNull { byCode[it] }.filter { it.paidOnly }.take(6)
+    }
+    TileGrid(tiles, plan, pick)
+    if (extra.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (plan == ProtonPlan.FREE) Icons.Rounded.Lock else Icons.Rounded.WorkspacePremium, null, tint = PlusGold, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                Text("With a paid Proton plan", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (plan == ProtonPlan.FREE) "Your login is on Proton Free. Upgrade at Proton to unlock these."
+                    else "Have Plus or Unlimited? Tap one: it unlocks everything by itself.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TileGrid(extra, plan, pick)
+    }
+    val total = groups.size
+    if (total > tiles.size + extra.size) {
+        OutlinedButton(onClick = { showAll = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Public, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("All $total Proton countries")
+        }
+    }
+    if (showAll) ProtonAllCountries(groups, plan, onDismiss = { showAll = false }) { g -> showAll = false; pick(g) }
+    locked?.let { code ->
+        AlertDialog(
+            onDismissRequest = { locked = null },
+            title = { Text("${Countries.name(code)} needs Proton Plus") },
+            text = {
+                Text("This login connected on Proton Free, and Proton only lets paid plans (VPN Plus, Unlimited) use ${Countries.name(code)}. " +
+                    "If you have upgraded, tap \"I have a paid plan\" and Openlane will try again.")
+            },
+            confirmButton = {
+                TextButton(onClick = { locked = null; ProtonAccount.setPlan(ProtonPlan.UNKNOWN); onConnect(Target.Proton(code)) }) { Text("I have a paid plan") }
+            },
+            dismissButton = { TextButton(onClick = { locked = null }) { Text("OK") } },
+        )
+    }
+}
+
+/** Gold used for "paid plan" marks. */
+val PlusGold = Color(0xFFF5B83D)
+
+@Composable
+fun PlanPill(plan: ProtonPlan) {
+    when (plan) {
+        ProtonPlan.PAID -> Pill("PLUS", PlusGold)
+        ProtonPlan.FREE -> Pill("FREE PLAN", ProtonViolet)
+        ProtonPlan.UNKNOWN -> Pill("PROTON", ProtonViolet)
+    }
+}
+
+@Composable
+private fun TileGrid(list: List<ProtonServers.CountryGroup>, plan: ProtonPlan, pick: (ProtonServers.CountryGroup) -> Unit) {
+    list.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEach { g ->
                 ProtonTile(
                     Modifier.weight(1f), Countries.flag(g.code), Countries.shortName(g.code),
                     g.cities.take(2).joinToString(" · ").ifBlank { "${g.servers.size} servers" }, g.bestPing,
-                    count = g.servers.size,
-                ) { onConnect(Target.Proton(g.code)) }
+                    count = g.servers.size, plus = g.paidOnly && plan != ProtonPlan.PAID, locked = g.paidOnly && plan == ProtonPlan.FREE,
+                ) { pick(g) }
             }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
@@ -229,22 +316,89 @@ fun ProtonCountryGrid(onConnect: (Target) -> Unit, active: Boolean) {
     }
 }
 
+/** Every Proton country in a searchable sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProtonAllCountries(
+    groups: List<ProtonServers.CountryGroup>, plan: ProtonPlan, onDismiss: () -> Unit, onPick: (ProtonServers.CountryGroup) -> Unit,
+) {
+    var q by remember { mutableStateOf("") }
+    val shown = remember(q, groups) {
+        val t = q.trim()
+        if (t.isEmpty()) groups else groups.filter {
+            Countries.name(it.code).contains(t, true) || it.code.equals(t, true) || it.cities.any { c -> c.contains(t, true) }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Text("Proton countries", style = MaterialTheme.typography.titleLarge)
+            Text(
+                when (plan) {
+                    ProtonPlan.PAID -> "Your paid plan can use all of them."
+                    ProtonPlan.FREE -> "Free plan: the ones without a lock. The rest need Proton Plus."
+                    ProtonPlan.UNKNOWN -> "Gold ones need a paid Proton plan. Openlane learns your plan the first time you connect."
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
+                placeholder = { Text("Search country or city") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                items(shown, key = { it.code }) { g ->
+                    val lockedRow = g.paidOnly && plan == ProtonPlan.FREE
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onPick(g) }.padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Countries.flag(g.code), fontSize = 24.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(Countries.name(g.code), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(g.cities.take(3).joinToString(" · ").ifBlank { "${g.servers.size} servers" },
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        if (g.paidOnly && plan != ProtonPlan.PAID) {
+                            Icon(if (lockedRow) Icons.Rounded.Lock else Icons.Rounded.WorkspacePremium, "Needs a paid plan", tint = PlusGold, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(g.bestPing?.let { "$it ms" } ?: "– ms", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = pingColor(g.bestPing))
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
 @Composable
 private fun ProtonTile(
     modifier: Modifier, flag: String, title: String, sub: String, ping: Int?,
-    highlight: Boolean = false, count: Int = 0, onClick: () -> Unit,
+    highlight: Boolean = false, count: Int = 0, plus: Boolean = false, locked: Boolean = false, onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
     Row(
         modifier.glass(shape, strong = highlight)
             .then(if (highlight) Modifier.background(Brush.linearGradient(listOf(ProtonViolet.copy(alpha = 0.22f), Color.Transparent))) else Modifier)
-            .clickable(onClick = onClick).padding(12.dp),
+            .then(if (plus) Modifier.border(1.dp, PlusGold.copy(alpha = 0.55f), shape) else Modifier)
+            .clickable(onClick = onClick).padding(12.dp)
+            .alpha(if (locked) 0.6f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(flag, fontSize = 26.sp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (plus) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(if (locked) Icons.Rounded.Lock else Icons.Rounded.WorkspacePremium, "Needs a paid plan", tint = PlusGold, modifier = Modifier.size(14.dp))
+                }
+            }
             Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))

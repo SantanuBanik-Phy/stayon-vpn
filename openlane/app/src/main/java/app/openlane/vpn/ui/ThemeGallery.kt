@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -39,17 +38,72 @@ import androidx.compose.ui.unit.dp
 import app.openlane.vpn.data.Settings
 import app.openlane.vpn.data.ThemeStyle
 import app.openlane.vpn.ui.theme.Palette
-import app.openlane.vpn.ui.theme.Palettes
+import app.openlane.vpn.ui.theme.ThemeChoices
+import app.openlane.vpn.ui.theme.palette
+import app.openlane.vpn.ui.theme.LocalPalette
+import app.openlane.vpn.data.Appearance
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.ui.graphics.vector.ImageVector
 
-/** A grid of live theme previews. Tapping one applies it straight away. */
+/** Dark, light or follow the phone: three big tiles. */
 @Composable
-fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 3) {
+fun AppearancePicker(modifier: Modifier = Modifier) {
+    val current by Settings.appearance.collectAsState()
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            Triple(Appearance.LIGHT, Icons.Rounded.LightMode, "Light"),
+            Triple(Appearance.DARK, Icons.Rounded.DarkMode, "Dark"),
+            Triple(Appearance.SYSTEM, Icons.Rounded.BrightnessAuto, "Auto"),
+        ).forEach { (a, icon, label) -> AppearanceTile(a, icon, label, a == current, Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun AppearanceTile(a: Appearance, icon: ImageVector, label: String, selected: Boolean, modifier: Modifier) {
+    val pal = LocalPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    val primary = MaterialTheme.colorScheme.primary
+    val preview = when (a) {
+        Appearance.LIGHT -> listOf(palette(pal.style, false))
+        Appearance.DARK -> listOf(palette(pal.style, true))
+        Appearance.SYSTEM -> listOf(palette(pal.style, false), palette(pal.style, true))
+    }
+    Column(
+        modifier.clip(shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(if (selected) primary.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable { Settings.setAppearance(a) }
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp))) {
+            Row(Modifier.fillMaxSize()) { preview.forEach { MiniPreview(it, Modifier.weight(1f).fillMaxSize()) } }
+            Box(
+                Modifier.align(Alignment.Center).size(28.dp).clip(CircleShape)
+                    .background(if (a == Appearance.LIGHT) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = if (a == Appearance.LIGHT) Color(0xFFF59E0B) else Color.White, modifier = Modifier.size(17.dp))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+            color = if (selected) primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** A grid of live theme previews, in the current dark or light look. Tapping one applies it straight away. */
+@Composable
+fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 4) {
     val current by Settings.style.collectAsState()
+    val dark = LocalPalette.current.dark
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ThemeStyle.entries.chunked(columns).forEach { row ->
+        ThemeChoices.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { style ->
-                    ThemeSwatch(style, selected = style == current, modifier = Modifier.weight(1f)) { Settings.setStyle(style) }
+                    ThemeSwatch(style, dark, selected = style == current, modifier = Modifier.weight(1f)) { Settings.setStyle(style) }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -58,7 +112,7 @@ fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 3) {
 }
 
 @Composable
-private fun ThemeSwatch(style: ThemeStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ThemeSwatch(style: ThemeStyle, dark: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (selected) 1f else 0.96f, label = "swatch")
     val shape = RoundedCornerShape(18.dp)
     val primary = MaterialTheme.colorScheme.primary
@@ -68,17 +122,9 @@ private fun ThemeSwatch(style: ThemeStyle, selected: Boolean, modifier: Modifier
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.82f).clip(shape)
-                .border(if (selected) 2.5.dp else 1.dp, if (selected) primary else Color.White.copy(alpha = 0.18f), shape),
+                .border(if (selected) 2.5.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape),
         ) {
-            if (style == ThemeStyle.SYSTEM) {
-                Row(Modifier.fillMaxSize()) {
-                    MiniPreview(Palettes.getValue(ThemeStyle.AURORA), Modifier.weight(1f).fillMaxSize())
-                    MiniPreview(Palettes.getValue(ThemeStyle.FROST), Modifier.weight(1f).fillMaxSize())
-                }
-                Icon(Icons.Rounded.Contrast, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(26.dp))
-            } else {
-                MiniPreview(Palettes.getValue(style), Modifier.fillMaxSize())
-            }
+            MiniPreview(palette(style, dark), Modifier.fillMaxSize())
             if (selected) {
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(primary),
