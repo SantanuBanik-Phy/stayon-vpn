@@ -154,14 +154,14 @@ proxy_connect() {  # $1 = label, $2 = chip text, $3 = link
   before=$(adb logcat -d -s Openlane:I | grep -c "), tunnel IP")
   tap_text "Connect" 540 585
   local ok=0
-  for i in $(seq 1 60); do
+  for i in $(seq 1 100); do
     [ "$(adb logcat -d -s Openlane:I | grep -c "), tunnel IP")" -gt "$before" ] && { ok=1; break; }
     sleep 3
   done
   sleep 10
   shot "15-proxy-$1-connected"
   echo "proxy_connect_$1=$ok" >> "$OUT/proxy-test.txt"
-  tap_text "Disconnect" 540 585; sleep 4
+  tap_text "Disconnect"; sleep 4
 }
 if [ -n "${PROXY_PORT:-}" ]; then
   proxy_connect http "HTTP" "http://openlane:e2e-pass@10.0.2.2:${PROXY_PORT}"

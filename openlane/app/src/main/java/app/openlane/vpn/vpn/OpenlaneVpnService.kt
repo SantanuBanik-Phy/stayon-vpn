@@ -214,8 +214,9 @@ class OpenlaneVpnService : VpnService() {
                 runCatching { ServerRepository.refreshIfStale() }
             }
             val proxy = Settings.proxy.value.takeIf { it.enabled }
-            // Direct pings say nothing about a route through a proxy, so skip them then.
-            val canProbe = heldTun == null && target !is Target.Single && proxy == null
+            // Pings go direct even with a proxy on: they still sort out servers that are switched off.
+            // If the network blocks them all, the order simply stays as ranked.
+            val canProbe = heldTun == null && target !is Target.Single
             // Test a wider set from the phone, then keep the 8 that answer fastest.
             var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (canProbe) 16 else 8, tcpOnly = proxy != null)
             if (list.isEmpty()) {

@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: native-out
-          key: ovpn2-native-${{ env.ICS_REF }}-v1
+          key: ovpn2-native-${{ env.ICS_REF }}-v2-socksfix
 
       - name: Build OpenVPN 2.x for Android from ics-openvpn sources
         if: steps.cache.outputs.cache-hit != 'true'
@@ -34,6 +34,17 @@ jobs:
           cd ics
           SUBS="main/src/main/cpp/openvpn main/src/main/cpp/openssl main/src/main/cpp/lz4 main/src/main/cpp/fmt"
           git submodule update --init --depth 1 $SUBS || git submodule update --init $SUBS
+          # OpenVPN 2.7 rejects a SOCKS5 login reply unless its version byte is 5, but RFC 1929 servers
+          # (Dante, 3proxy, microsocks...) answer with version 1. Accept both.
+          python3 - main/src/main/cpp/openvpn/src/openvpn/socks.c <<'PY'
+          import re, sys
+          p = sys.argv[1]; s = open(p).read()
+          s2, n = re.subn(r'if \(buf\[0\] != 5 (?:\|\||&&) buf\[1\] != 0\)(\s*\{\s*msg\(D_LINK_ERRORS, "socks_username_password_auth: server refused)',
+                          r'if ((buf[0] != 1 && buf[0] != 5) || buf[1] != 0)\1', s)
+          print("socks auth patch applied:", n)
+          assert n == 1
+          open(p, "w").write(s2)
+          PY
           NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           echo "Using NDK at $NDK"; cat "$NDK/source.properties" || true
           STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
