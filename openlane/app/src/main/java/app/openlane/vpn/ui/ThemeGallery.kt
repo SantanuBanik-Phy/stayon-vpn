@@ -96,7 +96,7 @@ private fun AppearanceTile(a: Appearance, icon: ImageVector, label: String, sele
 
 /** A grid of live theme previews, in the current dark or light look. Tapping one applies it straight away. */
 @Composable
-fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 4) {
+fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 3) {
     val current by Settings.style.collectAsState()
     val dark = LocalPalette.current.dark
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -121,7 +121,7 @@ private fun ThemeSwatch(style: ThemeStyle, dark: Boolean, selected: Boolean, mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(0.82f).clip(shape)
+            Modifier.fillMaxWidth().aspectRatio(if (columns >= 4) 0.82f else 1.15f).clip(shape)
                 .border(if (selected) 2.5.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape),
         ) {
             MiniPreview(palette(style, dark), Modifier.fillMaxSize())

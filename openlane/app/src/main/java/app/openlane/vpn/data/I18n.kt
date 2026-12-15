@@ -446,6 +446,7 @@ object I18n {
         "encrypted" to "এনক্রিপ্ট করা",
         "Proton · fastest server in this country" to "প্রোটন · এই দেশের দ্রুততম সার্ভার",
         "Proton VPN free · picked by ping" to "প্রোটন ভিপিএন ফ্রি · পিং দেখে বাছাই",
+        "Proton VPN · picked by ping" to "প্রোটন ভিপিএন · পিং দেখে বাছাই",
         "Free servers with your own Proton login" to "আপনার নিজের প্রোটন লগইন দিয়ে ফ্রি সার্ভার",
         "Proton's free plan in Openlane" to "Openlane-এ প্রোটনের ফ্রি প্ল্যান",
         "10 countries: Singapore, Japan, Netherlands, USA, Canada, Romania, Poland, Norway, Switzerland, Mexico." to

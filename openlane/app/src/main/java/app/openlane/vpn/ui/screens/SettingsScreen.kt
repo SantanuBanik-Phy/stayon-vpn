@@ -151,7 +151,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                 app.openlane.vpn.ui.AppearancePicker(Modifier.padding(horizontal = 14.dp))
                 Spacer(Modifier.height(14.dp))
                 Text("Colour theme", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-                ThemeGallery(Modifier.padding(horizontal = 14.dp), columns = 4)
+                ThemeGallery(Modifier.padding(horizontal = 14.dp), columns = 3)
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(Icons.Rounded.BlurOn, "Glass effect", "Frosted see-through cards. Turn off for solid cards", glassOn, onChange = Settings::setGlassOn)

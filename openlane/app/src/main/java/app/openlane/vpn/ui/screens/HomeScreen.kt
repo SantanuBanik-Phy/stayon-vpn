@@ -387,7 +387,7 @@ private fun Header(st: VpnStatus) {
                 Spacer(Modifier.height(14.dp))
                 app.openlane.vpn.ui.AppearancePicker()
                 Spacer(Modifier.height(14.dp))
-                ThemeGallery(columns = 4)
+                ThemeGallery(columns = 3)
             }
         }
     }
@@ -534,7 +534,7 @@ private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit) {
             },
         )
         selected is Target.Proton && selected.code != null -> Triple(Countries.flag(selected.code), Countries.name(selected.code), "Proton · fastest server in this country")
-        selected is Target.Proton -> Triple("⚡", "Fastest Proton server", "Proton VPN free · picked by ping")
+        selected is Target.Proton -> Triple("⚡", "Fastest Proton server", "Proton VPN · picked by ping")
         selected is Target.Country -> Triple(Countries.flag(selected.code), Countries.name(selected.code), "Best server in this country")
         selected is Target.Single -> ServerRepository.find(selected.serverId)?.let { s ->
             Triple(s.flag, if (s.custom) s.name else Countries.name(s.countryCode, s.countryName.ifBlank { s.name }), s.shortName)
