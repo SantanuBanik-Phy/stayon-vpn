@@ -1,0 +1,61 @@
+name: Openlane VPN build
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['openlane/**', '.github/workflows/openlane.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ICS_REF: v0.7.69
+
+jobs:
+  native:
+    name: OpenVPN engine (native)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore engine cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: native-out
+          key: ovpn2-native-${{ env.ICS_REF }}-v1
+
+      - name: Build OpenVPN 2.x for Android from ics-openvpn sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euxo pipefail
+          git clone --branch "$ICS_REF" --depth 1 https://github.com/schwabe/ics-openvpn.git ics
+          cd ics
+          SUBS="main/src/main/cpp/openvpn main/src/main/cpp/openssl main/src/main/cpp/lz4 main/src/main/cpp/fmt"
+          git submodule update --init --depth 1 $SUBS || git submodule update --init $SUBS
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "Using NDK at $NDK"; cat "$NDK/source.properties" || true
+          STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            OUT="$PWD/build/intermediates/cmake/skeletonRelease/obj/$ABI"
+            cmake -S main/src/main/cpp -B "b-$ABI" \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-24 \
+              -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_LIBRARY_OUTPUT_DIRECTORY="$OUT" \
+              -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$OUT"
+            cmake --build "b-$ABI" --target libovpnexec.so -j"$(nproc)"
+            mkdir -p "../native-out/$ABI"
+            for f in libopenvpn.so libovpnexec.so; do
+              p=$(find "$OUT" "b-$ABI" -name "$f" -type f | head -1)
+              cp "$p" "../native-out/$ABI/$f"
+              "$STRIP" --strip-unneeded "../native-out/$ABI/$f"
+            done
+          done
+          ls -laR ../native-out
+
+      - name: Upload engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovpn-native
+          path: native-out
