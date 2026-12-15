@@ -98,8 +98,10 @@ jobs:
           cp openlane/app/build/outputs/apk/debug/app-debug.apk dist/Openlane-debug.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/zipalign" -f -p 4 dist/Openlane-release-unsigned.apk aligned.apk
-          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
-            --ks-key-alias androiddebugkey --out test-release.apk aligned.apk
+          keytool -genkeypair -keystore ci-test.jks -storetype PKCS12 -storepass android -keypass android \
+            -alias citest -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI test only"
+          "$BT/apksigner" sign --ks ci-test.jks --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias citest --out test-release.apk aligned.apk
           mkdir -p e2e-apk && mv test-release.apk e2e-apk/
           ls -la dist e2e-apk
           echo "tag=openlane-v1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
