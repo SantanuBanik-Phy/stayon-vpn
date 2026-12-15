@@ -1,0 +1,39 @@
+package app.openlane.vpn
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import app.openlane.vpn.data.CustomProfiles
+import app.openlane.vpn.data.ServerRepository
+import app.openlane.vpn.data.Settings
+
+class OpenlaneApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Settings.init(this)
+        CustomProfiles.init(this)
+        ServerRepository.init(this)
+        createChannels()
+    }
+
+    private fun createChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = getSystemService(NotificationManager::class.java)
+        val status = NotificationChannel(CHANNEL_STATUS, "VPN status", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Shows while the VPN is on. Silent."
+            setShowBadge(false)
+        }
+        val alerts = NotificationChannel(CHANNEL_ALERTS, "VPN alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Tells you right away if the VPN drops or can't connect."
+            enableVibration(true)
+        }
+        nm.createNotificationChannel(status)
+        nm.createNotificationChannel(alerts)
+    }
+
+    companion object {
+        const val CHANNEL_STATUS = "vpn_status"
+        const val CHANNEL_ALERTS = "vpn_alerts"
+    }
+}

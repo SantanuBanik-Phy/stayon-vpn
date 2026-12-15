@@ -60,3 +60,99 @@ jobs:
         with:
           name: ovpn-native
           path: native-out
+
+  app:
+    name: Build app
+    needs: native
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get engine
+        uses: actions/download-artifact@v4
+        with:
+          name: ovpn-native
+          path: openlane/app/src/main/jniLibs
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APKs
+        working-directory: openlane
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease assembleDebug
+
+      - name: Collect APKs
+        id: meta
+        run: |
+          set -eux
+          mkdir dist
+          cp openlane/app/build/outputs/apk/release/app-release-unsigned.apk dist/Openlane-release-unsigned.apk
+          cp openlane/app/build/outputs/apk/debug/app-debug.apk dist/Openlane-debug.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 dist/Openlane-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out test-release.apk aligned.apk
+          mkdir -p e2e-apk && mv test-release.apk e2e-apk/
+          ls -la dist e2e-apk
+          echo "tag=openlane-v1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-apk
+          path: e2e-apk
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" dist/* \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Openlane VPN 1.0.${{ github.run_number }}" \
+            --notes "Automated build of Openlane VPN from ${{ github.ref_name }} (${{ github.sha }}). Openlane-debug.apk installs directly; the release APK is signed separately."
+
+  e2e:
+    name: Emulator test (real connection)
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-apk
+          path: e2e-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash openlane/ci/e2e.sh e2e-apk/test-release.apk
+
+      - name: Attach results to the release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la e2e || exit 0
+          cd e2e && for f in *; do mv "$f" "e2e-$f"; done && cd ..
+          gh release upload "${{ needs.app.outputs.tag }}" e2e/* --repo "${{ github.repository }}" --clobber

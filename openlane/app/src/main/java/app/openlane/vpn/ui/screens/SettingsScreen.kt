@@ -1,0 +1,242 @@
+package app.openlane.vpn.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.openlane.vpn.BuildConfig
+import app.openlane.vpn.data.AutoTarget
+import app.openlane.vpn.data.DnsMode
+import app.openlane.vpn.data.ProtoPref
+import app.openlane.vpn.data.Settings
+import app.openlane.vpn.data.SplitMode
+import app.openlane.vpn.data.ThemeMode
+import app.openlane.vpn.ui.AppCard
+import app.openlane.vpn.ui.RadioRow
+import app.openlane.vpn.ui.SectionTitle
+import app.openlane.vpn.ui.SettingRow
+import app.openlane.vpn.ui.SwitchRow
+import app.openlane.vpn.vpn.VpnController
+
+@Composable
+fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit) {
+    val ctx = LocalContext.current
+    val killSwitch by Settings.killSwitch.collectAsState()
+    val failover by Settings.autoFailover.collectAsState()
+    val health by Settings.healthCheck.collectAsState()
+    val verify by Settings.verifyExit.collectAsState()
+    val dropAlert by Settings.dropAlert.collectAsState()
+    val dns by Settings.dnsMode.collectAsState()
+    val customDns by Settings.customDns.collectAsState()
+    val split by Settings.splitMode.collectAsState()
+    val splitApps by Settings.splitApps.collectAsState()
+    val proto by Settings.protoPref.collectAsState()
+    val allowLan by Settings.allowLan.collectAsState()
+    val boot by Settings.connectOnBoot.collectAsState()
+    val launch by Settings.connectOnLaunch.collectAsState()
+    val autoTarget by Settings.autoTarget.collectAsState()
+    val theme by Settings.theme.collectAsState()
+    val dynamic by Settings.dynamicColor.collectAsState()
+    val status by VpnController.status.collectAsState()
+
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 2.dp))
+        if (status.isActive) {
+            Text("Changes to DNS, split tunnelling and LAN apply the next time you connect.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp))
+        }
+
+        SectionTitle("Stay protected")
+        AppCard {
+            Column {
+                SwitchRow(Icons.Rounded.Shield, "Kill switch", "Block the internet while the VPN reconnects, so nothing leaks", killSwitch, onChange = Settings::setKillSwitch)
+                SettingRow(Icons.Rounded.Block, "Block connections without VPN",
+                    "Android's own always-on lock. Turn on \"Always-on VPN\" and \"Block connections\" for Openlane.",
+                    onClick = { openVpnSettings(ctx) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) }
+                SwitchRow(Icons.Rounded.SwapHoriz, "Auto-switch servers", "If a server fails or drops, move to the next best one by itself", failover, onChange = Settings::setAutoFailover)
+                SwitchRow(Icons.Rounded.HealthAndSafety, "Dead-connection detection", "Spot \"connected but nothing loads\" and fix it", health, onChange = Settings::setHealthCheck)
+                SwitchRow(Icons.Rounded.TravelExplore, "Verify location", "Check where your traffic really comes out after connecting", verify, onChange = Settings::setVerifyExit)
+                SwitchRow(Icons.Rounded.NotificationsActive, "Drop alerts", "Loud notification if the VPN goes down", dropAlert, onChange = Settings::setDropAlert)
+            }
+        }
+
+        SectionTitle("DNS & blocking")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                DnsMode.entries.forEach { m ->
+                    RadioRow(m.label, m.blurb, dns == m) { Settings.setDnsMode(m) }
+                }
+                if (dns == DnsMode.CUSTOM) {
+                    var text by remember { mutableStateOf(customDns) }
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it; Settings.setCustomDns(it) },
+                        label = { Text("DNS servers, comma separated") },
+                        placeholder = { Text("1.1.1.1, 8.8.8.8") },
+                        singleLine = true,
+                        isError = text.isNotBlank() && Settings.dnsServers().isEmpty(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        SectionTitle("Split tunnelling")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                RadioRow("All apps use the VPN", null, split == SplitMode.OFF) { Settings.setSplitMode(SplitMode.OFF) }
+                RadioRow("Skip the VPN for chosen apps", "Banking or local apps go direct", split == SplitMode.EXCLUDE) { Settings.setSplitMode(SplitMode.EXCLUDE) }
+                RadioRow("Only chosen apps use the VPN", "Everything else goes direct", split == SplitMode.INCLUDE) { Settings.setSplitMode(SplitMode.INCLUDE) }
+                if (split != SplitMode.OFF) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingRow(Icons.AutoMirrored.Rounded.CallSplit, "Choose apps",
+                        if (splitApps.isEmpty()) "No apps chosen yet" else "${splitApps.size} app${if (splitApps.size == 1) "" else "s"} chosen",
+                        onClick = openApps)
+                }
+            }
+        }
+
+        SectionTitle("Connection")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Text("Protocol", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                Text("TCP gets through strict Wi-Fi and firewalls. UDP is usually faster.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProtoPref.entries.forEach { p ->
+                        FilterChip(selected = proto == p, onClick = { Settings.setProtoPref(p) },
+                            label = { Text(when (p) { ProtoPref.ANY -> "Automatic"; ProtoPref.TCP -> "TCP"; ProtoPref.UDP -> "UDP" }) })
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    SwitchRow(Icons.Rounded.Lan, "Allow local network", "Printers, Chromecast and your router stay reachable", allowLan, onChange = Settings::setAllowLan)
+                } else {
+                    SwitchRow(Icons.Rounded.Lan, "Allow local network", "Needs Android 13 or newer", false, enabled = false) {}
+                }
+            }
+        }
+
+        SectionTitle("Auto-connect")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                SwitchRow(Icons.Rounded.PowerSettingsNew, "Connect when the phone starts", null, boot, onChange = Settings::setConnectOnBoot)
+                SwitchRow(Icons.Rounded.PlayCircle, "Connect when I open the app", null, launch, onChange = Settings::setConnectOnLaunch)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Auto-connect goes to", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                RadioRow("Where I was last", null, autoTarget == AutoTarget.LAST) { Settings.setAutoTarget(AutoTarget.LAST) }
+                RadioRow("Fastest server", null, autoTarget == AutoTarget.BEST) { Settings.setAutoTarget(AutoTarget.BEST) }
+                RadioRow("My favourite", "The first country or server you starred", autoTarget == AutoTarget.FAVORITE) { Settings.setAutoTarget(AutoTarget.FAVORITE) }
+            }
+        }
+
+        SectionTitle("Look")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.DarkMode, null, Modifier.padding(top = 6.dp))
+                    ThemeMode.entries.forEach { t ->
+                        FilterChip(selected = theme == t, onClick = { Settings.setTheme(t) },
+                            label = { Text(when (t) { ThemeMode.SYSTEM -> "System"; ThemeMode.DARK -> "Dark"; ThemeMode.LIGHT -> "Light" }) })
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    SwitchRow(Icons.Rounded.ColorLens, "Match my wallpaper", "Use Material You colours", dynamic, onChange = Settings::setDynamicColor)
+                }
+            }
+        }
+
+        SectionTitle("Help & about")
+        AppCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Connection log", "Copy it if something goes wrong", onClick = openLog)
+                SettingRow(Icons.Rounded.PhoneAndroid, "Battery optimisation",
+                    "If Android stops the VPN in the background, set Openlane to \"Unrestricted\"", onClick = { openAppSettings(ctx) }) {
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, null)
+                }
+                SettingRow(Icons.Rounded.Info, "Openlane VPN ${BuildConfig.VERSION_NAME}",
+                    "No ads, no account, no tracking, no time limits. Nothing about you is collected or sent anywhere by the app.")
+                SettingRow(Icons.Rounded.Favorite, "Credits",
+                    "Free servers by the VPN Gate project (University of Tsukuba) and its volunteers. Tunnel engine: OpenVPN 2.6 (GPLv2), built with the ics-openvpn sources.")
+                SettingRow(Icons.Rounded.Autorenew, "About free servers",
+                    "Volunteer servers can see your traffic like any ISP would, and VPN Gate keeps connection logs. Use HTTPS sites, and import your own server for sensitive use.")
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                    TextButton(onClick = { open(ctx, "https://www.vpngate.net/en/about_overview.aspx") }) { Text("VPN Gate") }
+                    TextButton(onClick = { open(ctx, "https://openvpn.net/community/") }) { Text("OpenVPN") }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+private fun openVpnSettings(ctx: android.content.Context) {
+    runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+}
+
+private fun openAppSettings(ctx: android.content.Context) {
+    runCatching {
+        ctx.startActivity(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+}
+
+private fun open(ctx: android.content.Context, url: String) {
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

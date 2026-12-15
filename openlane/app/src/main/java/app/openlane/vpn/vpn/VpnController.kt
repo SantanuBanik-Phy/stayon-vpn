@@ -1,0 +1,110 @@
+package app.openlane.vpn.vpn
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import app.openlane.vpn.data.Server
+import app.openlane.vpn.data.Target
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class Phase { IDLE, CONNECTING, CONNECTED, RECONNECTING, PAUSED, FAILED }
+
+data class ExitInfo(
+    val ip: String,
+    val countryCode: String,
+    val country: String,
+    val city: String,
+    val isp: String,
+    val matches: Boolean?,
+)
+
+data class VpnStatus(
+    val phase: Phase = Phase.IDLE,
+    val server: Server? = null,
+    val target: Target? = null,
+    val detail: String = "",
+    val attempt: Int = 0,
+    val attempts: Int = 0,
+    val connectedSince: Long = 0,
+    val bytesIn: Long = 0,
+    val bytesOut: Long = 0,
+    val rateIn: Long = 0,
+    val rateOut: Long = 0,
+    val localIp: String = "",
+    val dns: List<String> = emptyList(),
+    val exit: ExitInfo? = null,
+    val checkingExit: Boolean = false,
+    val error: String? = null,
+    val pausedUntil: Long = 0,
+    val blocking: Boolean = false,
+) {
+    val isActive: Boolean get() = phase == Phase.CONNECTING || phase == Phase.CONNECTED || phase == Phase.RECONNECTING || phase == Phase.PAUSED
+}
+
+/** Shared state between the VPN service and the UI, plus the commands the UI sends. */
+object VpnController {
+    private val _status = MutableStateFlow(VpnStatus())
+    val status: StateFlow<VpnStatus> = _status.asStateFlow()
+
+    private val _log = MutableStateFlow<List<String>>(emptyList())
+    val log: StateFlow<List<String>> = _log.asStateFlow()
+
+    /** Download/upload rate samples (bytes per second), newest last, for the live graph. */
+    private val _history = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
+    val history: StateFlow<List<Pair<Long, Long>>> = _history.asStateFlow()
+
+    private val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+    fun log(msg: String) {
+        val line = "${fmt.format(Date())}  $msg"
+        android.util.Log.i("Openlane", msg)
+        _log.update { (it + line).takeLast(600) }
+    }
+
+    fun clearLog() { _log.value = emptyList() }
+
+    internal fun update(f: (VpnStatus) -> VpnStatus) = _status.update(f)
+
+    internal fun pushRate(inRate: Long, outRate: Long) = _history.update { (it + (inRate to outRate)).takeLast(60) }
+    internal fun clearHistory() { _history.value = emptyList() }
+
+    // ---- commands ----
+
+    const val ACTION_CONNECT = "app.openlane.vpn.CONNECT"
+    const val ACTION_DISCONNECT = "app.openlane.vpn.DISCONNECT"
+    const val ACTION_NEXT = "app.openlane.vpn.NEXT"
+    const val ACTION_PAUSE = "app.openlane.vpn.PAUSE"
+    const val ACTION_RESUME = "app.openlane.vpn.RESUME"
+    const val EXTRA_TARGET = "target"
+    const val EXTRA_MINUTES = "minutes"
+
+    fun connect(context: Context, target: Target) {
+        start(context, Intent(context, OpenlaneVpnService::class.java)
+            .setAction(ACTION_CONNECT).putExtra(EXTRA_TARGET, target.encode()))
+    }
+
+    fun disconnect(context: Context) {
+        if (!_status.value.isActive && _status.value.phase != Phase.FAILED) {
+            update { it.copy(phase = Phase.IDLE) }
+            return
+        }
+        context.startService(Intent(context, OpenlaneVpnService::class.java).setAction(ACTION_DISCONNECT))
+    }
+
+    fun next(context: Context) = context.startService(Intent(context, OpenlaneVpnService::class.java).setAction(ACTION_NEXT))
+
+    fun pause(context: Context, minutes: Int) = context.startService(
+        Intent(context, OpenlaneVpnService::class.java).setAction(ACTION_PAUSE).putExtra(EXTRA_MINUTES, minutes))
+
+    fun resume(context: Context) = context.startService(Intent(context, OpenlaneVpnService::class.java).setAction(ACTION_RESUME))
+
+    private fun start(context: Context, intent: Intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+    }
+}

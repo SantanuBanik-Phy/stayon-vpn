@@ -1,0 +1,77 @@
+package app.openlane.vpn
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import app.openlane.vpn.data.AutoTarget
+import app.openlane.vpn.data.ServerRepository
+import app.openlane.vpn.data.Settings
+import app.openlane.vpn.data.Target
+import app.openlane.vpn.ui.AppRoot
+import app.openlane.vpn.ui.theme.OpenlaneTheme
+import app.openlane.vpn.vpn.VpnController
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private var pendingTarget: Target? = null
+
+    private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val t = pendingTarget
+        pendingTarget = null
+        if (res.resultCode == RESULT_OK && t != null) {
+            VpnController.connect(this, t)
+        } else if (t != null) {
+            Toast.makeText(this, "Openlane needs the VPN permission to protect you.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    fun requestConnect(target: Target) {
+        val intent = try {
+            VpnService.prepare(this)
+        } catch (e: Exception) {
+            Toast.makeText(this, "VPN is not available: ${e.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (intent != null) {
+            pendingTarget = target
+            vpnPermission.launch(intent)
+        } else {
+            VpnController.connect(this, target)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            OpenlaneTheme {
+                AppRoot(onConnect = ::requestConnect)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        lifecycleScope.launch { runCatching { ServerRepository.refreshIfStale() } }
+        if (savedInstanceState == null && Settings.connectOnLaunch.value && !VpnController.status.value.isActive) {
+            val target = when (Settings.autoTarget.value) {
+                AutoTarget.LAST -> Settings.lastTarget.value?.let { Target.decode(it) } ?: Target.Best
+                AutoTarget.BEST -> Target.Best
+                AutoTarget.FAVORITE -> Settings.favoriteTarget() ?: Target.Best
+            }
+            requestConnect(target)
+        }
+    }
+}

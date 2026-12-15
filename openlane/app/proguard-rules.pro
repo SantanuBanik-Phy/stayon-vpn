@@ -1,0 +1,3 @@
+-dontwarn javax.annotation.**
+-keep class app.openlane.vpn.vpn.OpenlaneVpnService { *; }
+-keep class app.openlane.vpn.system.** { *; }

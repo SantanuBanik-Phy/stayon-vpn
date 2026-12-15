@@ -1,0 +1,113 @@
+package app.openlane.vpn.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class DnsMode(val label: String, val servers: List<String>, val blurb: String) {
+    SERVER("VPN server's DNS", emptyList(), "Use what the VPN server hands out (falls back to Cloudflare)."),
+    CLOUDFLARE("Cloudflare 1.1.1.1", listOf("1.1.1.1", "1.0.0.1"), "Fast and private."),
+    ADBLOCK("Block ads & trackers", listOf("94.140.14.14", "94.140.15.15"), "AdGuard DNS: blocks ads, trackers and phishing."),
+    MALWARE("Block malware", listOf("9.9.9.9", "149.112.112.112"), "Quad9: blocks known malicious domains."),
+    FAMILY("Family filter", listOf("94.140.14.15", "94.140.15.16"), "AdGuard Family: blocks adult content, forces SafeSearch."),
+    CUSTOM("Custom", emptyList(), "Up to 4 DNS servers you choose."),
+}
+
+enum class SplitMode { OFF, EXCLUDE, INCLUDE }
+enum class ProtoPref { ANY, TCP, UDP }
+enum class ThemeMode { SYSTEM, DARK, LIGHT }
+enum class AutoTarget { LAST, BEST, FAVORITE }
+
+/** All user settings, persisted in SharedPreferences and exposed as flows for the UI. */
+object Settings {
+    private lateinit var prefs: SharedPreferences
+
+    private fun <T> flow(v: T) = MutableStateFlow(v)
+
+    private val _dnsMode = flow(DnsMode.ADBLOCK); val dnsMode: StateFlow<DnsMode> = _dnsMode.asStateFlow()
+    private val _customDns = flow(""); val customDns: StateFlow<String> = _customDns.asStateFlow()
+    private val _splitMode = flow(SplitMode.OFF); val splitMode: StateFlow<SplitMode> = _splitMode.asStateFlow()
+    private val _splitApps = flow(emptySet<String>()); val splitApps: StateFlow<Set<String>> = _splitApps.asStateFlow()
+    private val _favorites = flow(emptySet<String>()); val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
+    private val _killSwitch = flow(true); val killSwitch: StateFlow<Boolean> = _killSwitch.asStateFlow()
+    private val _autoFailover = flow(true); val autoFailover: StateFlow<Boolean> = _autoFailover.asStateFlow()
+    private val _healthCheck = flow(true); val healthCheck: StateFlow<Boolean> = _healthCheck.asStateFlow()
+    private val _verifyExit = flow(true); val verifyExit: StateFlow<Boolean> = _verifyExit.asStateFlow()
+    private val _dropAlert = flow(true); val dropAlert: StateFlow<Boolean> = _dropAlert.asStateFlow()
+    private val _connectOnBoot = flow(false); val connectOnBoot: StateFlow<Boolean> = _connectOnBoot.asStateFlow()
+    private val _connectOnLaunch = flow(false); val connectOnLaunch: StateFlow<Boolean> = _connectOnLaunch.asStateFlow()
+    private val _autoTarget = flow(AutoTarget.LAST); val autoTarget: StateFlow<AutoTarget> = _autoTarget.asStateFlow()
+    private val _protoPref = flow(ProtoPref.ANY); val protoPref: StateFlow<ProtoPref> = _protoPref.asStateFlow()
+    private val _allowLan = flow(false); val allowLan: StateFlow<Boolean> = _allowLan.asStateFlow()
+    private val _theme = flow(ThemeMode.SYSTEM); val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+    private val _dynamicColor = flow(false); val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
+    private val _lastTarget = flow<String?>(null); val lastTarget: StateFlow<String?> = _lastTarget.asStateFlow()
+    private val _onboarded = flow(false); val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("openlane", Context.MODE_PRIVATE)
+        _dnsMode.value = enumOr(prefs.getString("dns", null), DnsMode.ADBLOCK)
+        _customDns.value = prefs.getString("dns_custom", "") ?: ""
+        _splitMode.value = enumOr(prefs.getString("split", null), SplitMode.OFF)
+        _splitApps.value = prefs.getStringSet("split_apps", emptySet())?.toSet() ?: emptySet()
+        _favorites.value = prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+        _killSwitch.value = prefs.getBoolean("kill_switch", true)
+        _autoFailover.value = prefs.getBoolean("failover", true)
+        _healthCheck.value = prefs.getBoolean("health", true)
+        _verifyExit.value = prefs.getBoolean("verify_exit", true)
+        _dropAlert.value = prefs.getBoolean("drop_alert", true)
+        _connectOnBoot.value = prefs.getBoolean("boot", false)
+        _connectOnLaunch.value = prefs.getBoolean("launch", false)
+        _autoTarget.value = enumOr(prefs.getString("auto_target", null), AutoTarget.LAST)
+        _protoPref.value = enumOr(prefs.getString("proto", null), ProtoPref.ANY)
+        _allowLan.value = prefs.getBoolean("allow_lan", false)
+        _theme.value = enumOr(prefs.getString("theme", null), ThemeMode.SYSTEM)
+        _dynamicColor.value = prefs.getBoolean("dynamic_color", false)
+        _lastTarget.value = prefs.getString("last_target", null)
+        _onboarded.value = prefs.getBoolean("onboarded", false)
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(s: String?, d: E): E =
+        runCatching { enumValueOf<E>(s ?: return d) }.getOrDefault(d)
+
+    fun setDnsMode(v: DnsMode) { _dnsMode.value = v; prefs.edit().putString("dns", v.name).apply() }
+    fun setCustomDns(v: String) { _customDns.value = v; prefs.edit().putString("dns_custom", v).apply() }
+    fun setSplitMode(v: SplitMode) { _splitMode.value = v; prefs.edit().putString("split", v.name).apply() }
+    fun setSplitApps(v: Set<String>) { _splitApps.value = v; prefs.edit().putStringSet("split_apps", v).apply() }
+    fun toggleSplitApp(pkg: String) = setSplitApps(if (pkg in _splitApps.value) _splitApps.value - pkg else _splitApps.value + pkg)
+    fun toggleFavorite(key: String) {
+        val v = if (key in _favorites.value) _favorites.value - key else _favorites.value + key
+        _favorites.value = v; prefs.edit().putStringSet("favorites", v).apply()
+    }
+    fun setKillSwitch(v: Boolean) { _killSwitch.value = v; prefs.edit().putBoolean("kill_switch", v).apply() }
+    fun setAutoFailover(v: Boolean) { _autoFailover.value = v; prefs.edit().putBoolean("failover", v).apply() }
+    fun setHealthCheck(v: Boolean) { _healthCheck.value = v; prefs.edit().putBoolean("health", v).apply() }
+    fun setVerifyExit(v: Boolean) { _verifyExit.value = v; prefs.edit().putBoolean("verify_exit", v).apply() }
+    fun setDropAlert(v: Boolean) { _dropAlert.value = v; prefs.edit().putBoolean("drop_alert", v).apply() }
+    fun setConnectOnBoot(v: Boolean) { _connectOnBoot.value = v; prefs.edit().putBoolean("boot", v).apply() }
+    fun setConnectOnLaunch(v: Boolean) { _connectOnLaunch.value = v; prefs.edit().putBoolean("launch", v).apply() }
+    fun setAutoTarget(v: AutoTarget) { _autoTarget.value = v; prefs.edit().putString("auto_target", v.name).apply() }
+    fun setProtoPref(v: ProtoPref) { _protoPref.value = v; prefs.edit().putString("proto", v.name).apply() }
+    fun setAllowLan(v: Boolean) { _allowLan.value = v; prefs.edit().putBoolean("allow_lan", v).apply() }
+    fun setTheme(v: ThemeMode) { _theme.value = v; prefs.edit().putString("theme", v.name).apply() }
+    fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }
+    fun setLastTarget(v: String?) { _lastTarget.value = v; prefs.edit().putString("last_target", v).apply() }
+    fun setOnboarded() { _onboarded.value = true; prefs.edit().putBoolean("onboarded", true).apply() }
+
+    /** DNS servers to hand to Android, or empty to use whatever the VPN server pushes. */
+    fun dnsServers(): List<String> = when (val m = _dnsMode.value) {
+        DnsMode.SERVER -> emptyList()
+        DnsMode.CUSTOM -> _customDns.value.split(',', ' ', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.take(4)
+        else -> m.servers
+    }
+
+    /** The favourite country (first one starred) used for "auto-connect to my favourite". */
+    fun favoriteTarget(): Target? {
+        val fav = _favorites.value
+        fav.firstOrNull { it.startsWith("country:") }?.let { return Target.decode(it) }
+        fav.firstOrNull { it.startsWith("server:") }?.let { return Target.decode(it) }
+        return null
+    }
+}
