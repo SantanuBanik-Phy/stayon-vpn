@@ -100,8 +100,8 @@ grep -q "^HTTP/1" "$OUT/baseline-no-vpn-name.txt" && echo "baseline_web=1" > "$O
 # Start in dark mode (the app follows the phone until someone picks Light or Dark).
 adb shell cmd uimode night yes 2>/dev/null || true
 adb shell am start -W -n $PKG/.MainActivity
-sleep 0.5; shot 00a-intro; sleep 0.5; shot 00b-intro
-sleep 11
+for k in 1 2 3 4 5 6 7 8; do shot "00-intro-$k"; done
+sleep 8
 tap_text "__close_system_dialogs__" >/dev/null   # only closes an emulator "isn't responding" dialog, if any
 shot 01-home-idle
 tap_text "Locations"; sleep 6; shot 02-locations

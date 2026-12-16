@@ -75,7 +75,7 @@ fun ProtectionCheckCard() {
     }
     val connected = st.phase == Phase.CONNECTED
     val checks = listOf(
-        Check("VPN", "Connected and encrypting", "Not connected right now", 30, st.isActive, null),
+        Check("Encrypted tunnel", "Connected and encrypting", "Not connected right now", 30, st.isActive, null),
         Check("Location", "Exit address checked from outside", if (connected) "Not verified yet" else "Checked after you connect", 10,
             connected && st.exit?.matches != false && st.exit != null, null),
         Check("Kill switch", "Internet held while reconnecting", "Off: traffic can leak during a reconnect", 15, kill) { Settings.setKillSwitch(true) },
@@ -124,7 +124,7 @@ fun ProtectionCheckCard() {
                     Text("Protection score", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(grade, style = MaterialTheme.typography.titleLarge, color = gradeColor)
                     val todo = checks.count { !it.ok && it.fix != null }
-                    Text(if (todo == 0) "Everything you can switch on is on." else "$todo quick fixes below",
+                    Text(if (todo == 0) "Everything you can switch on is on." else if (todo == 1) "1 quick fix below" else "$todo quick fixes below",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

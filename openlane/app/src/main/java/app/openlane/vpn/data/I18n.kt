@@ -111,6 +111,8 @@ object I18n {
     private val BN: Map<String, String> = mapOf(
         // 2.0
         "Protection check" to "সুরক্ষা যাচাই",
+        "Encrypted tunnel" to "এনক্রিপ্টেড টানেল",
+        "1 quick fix below" to "নিচে ১টি দ্রুত সমাধান",
         "Protection score" to "সুরক্ষা স্কোর",
         "Excellent" to "চমৎকার",
         "Good" to "ভালো",
