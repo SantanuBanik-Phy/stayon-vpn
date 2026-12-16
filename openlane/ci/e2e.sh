@@ -281,6 +281,8 @@ proxy_setup() {  # $1 = label, $2 = chip text, $3 = link
 proxy_vpn() {  # VPN connection carried through the saved proxy
   tap_text "Back"; sleep 2
   tap_text "VPN"; sleep 2
+  # Home may still be on Proxy only (from the previous proxy-only test); switch back to the VPN with free servers.
+  tap_text "Free servers"; sleep 2
   local before
   before=$(adb logcat -d -s Openlane:I | grep -c "), tunnel IP")
   tap_text "Connect" 540 585
