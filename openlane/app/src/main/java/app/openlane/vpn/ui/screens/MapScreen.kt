@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -145,9 +146,11 @@ fun MapScreen(onBack: () -> Unit, onConnect: (Target) -> Unit, openProton: () ->
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
-            // At zoom 1 the map fills the height; it is wider than the screen, so it scrolls sideways.
-            val baseH = hPx * 0.92f
+            // At zoom 1 the map is about twice the screen wide (drag sideways); pinch for more.
+            val baseH = minOf(hPx * 0.62f, wPx * 0.9f)
             val baseW = baseH * WorldMap.COLS / WorldMap.ROWS
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val flagStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
             val scope = rememberCoroutineScope()
             val zoom = remember { Animatable(1f) }
             val panX = remember { Animatable(0f) }
@@ -181,7 +184,9 @@ fun MapScreen(onBack: () -> Unit, onConnect: (Target) -> Unit, openProton: () ->
             }
             // Open centred on where you are (or the server you are on).
             LaunchedEffect(Unit) {
-                val c = WorldMap.centre(dest ?: home) ?: (20f to 10f)
+                // Connected: centre between you and the server so the whole route shows.
+                val h = WorldMap.centre(home); val d = dest?.let { WorldMap.centre(it) }
+                val c = if (h != null && d != null) ((h.first + d.first) / 2 to (h.second + d.second) / 2) else (d ?: h ?: (20f to 10f))
                 val (x, y) = WorldMap.xy(c.first, c.second)
                 panX.snapTo(clampX(wPx / 2 - x * baseW, 1f))
                 panY.snapTo(clampY(hPx / 2 - y * baseH, 1f))
@@ -229,7 +234,8 @@ fun MapScreen(onBack: () -> Unit, onConnect: (Target) -> Unit, openProton: () ->
                 val z = zoom.value
                 val cw = baseW * z / WorldMap.COLS
                 val ch = baseH * z / WorldMap.ROWS
-                val dotR = minOf(cw, ch) * 0.32f
+                // fine dots that stay small when zoomed, so the map reads as a crisp dot-matrix
+                val dotR = minOf(minOf(cw, ch) * 0.3f, 2.6.dp.toPx())
                 val px = panX.value; val py = panY.value
                 for ((c, r) in dots) {
                     val p = Offset(px + (c + 0.5f) * cw, py + (r + 0.5f) * ch)
@@ -265,6 +271,11 @@ fun MapScreen(onBack: () -> Unit, onConnect: (Target) -> Unit, openProton: () ->
                     drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), Color.Transparent), p, r * 3.2f), r * 3.2f, p)
                     drawCircle(col, if (sel) r * 1.5f else r, p)
                     drawCircle(Color.White, (if (sel) r * 1.5f else r) * 0.42f, p)
+                    // the country's flag just above its pin
+                    if (z >= 1.4f || sel || current) {
+                        val tl = measurer.measure(Countries.flag(pin.code), flagStyle)
+                        drawText(tl, topLeft = Offset(p.x - tl.size.width / 2f, p.y - r * 2.2f - tl.size.height))
+                    }
                 }
                 you?.let {
                     drawCircle(pal.accent2.copy(alpha = 0.3f), r * 2.6f, it)
