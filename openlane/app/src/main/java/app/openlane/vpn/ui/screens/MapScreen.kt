@@ -122,6 +122,7 @@ fun MapScreen(onBack: () -> Unit, onConnect: (Target) -> Unit, openProton: () ->
         }
     }
     var selected by remember { mutableStateOf<String?>(null) }
+    val pinColor = if (isProton) ProtonViolet else pal.accent
     val dest = (st.exit?.countryCode?.takeIf { st.phase == Phase.CONNECTED && it.length == 2 } ?: st.server?.countryCode)?.takeIf { st.isActive }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -194,7 +195,6 @@ fun MapScreen(onBack: () -> Unit, onConnect: (Target) -> Unit, openProton: () ->
             val dots = remember {
                 buildList { WorldMap.rows.forEachIndexed { r, row -> row.forEachIndexed { c, ch -> if (ch == '1') add(c to r) } } }
             }
-            val pinColor = if (isProton) ProtonViolet else pal.accent
 
             Canvas(
                 Modifier.fillMaxSize()
