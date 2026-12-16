@@ -99,77 +99,6 @@ import kotlinx.coroutines.launch
 /** Proton's brand-like violet, used only to mark Proton servers. */
 val ProtonViolet = Color(0xFF8A6EFF)
 
-/** The big two-way switch at the top of Home: VPN or Proxy only. */
-@Composable
-fun ModeSwitch(mode: HomeMode, onMode: (HomeMode) -> Unit) {
-    val pal = LocalPalette.current
-    val shape = RoundedCornerShape(22.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(54.dp).glass(shape, strong = true).padding(5.dp)) {
-        val half = maxWidth / 2
-        val x by animateDpAsState(if (mode == HomeMode.VPN) 0.dp else half, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow), label = "mode")
-        Box(
-            Modifier.offset(x = x).width(half).fillMaxHeight().clip(RoundedCornerShape(17.dp))
-                .background(Brush.linearGradient(listOf(pal.accent, pal.accent2)))
-        )
-        Row(Modifier.fillMaxWidth().fillMaxHeight()) {
-            ModeOption(Modifier.weight(1f), Icons.Rounded.Shield, "VPN", "by country", mode == HomeMode.VPN) { onMode(HomeMode.VPN) }
-            ModeOption(Modifier.weight(1f), Icons.Rounded.Router, "Proxy only", "whole phone", mode == HomeMode.PROXY) { onMode(HomeMode.PROXY) }
-        }
-    }
-}
-
-@Composable
-private fun ModeOption(modifier: Modifier, icon: ImageVector, title: String, sub: String, on: Boolean, onClick: () -> Unit) {
-    val fg by animateColorAsState(if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, tween(250), label = "fg")
-    Row(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(17.dp))
-            .semantics { role = Role.Tab; selected = on }
-            .clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1)
-            Text(sub, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.8f), maxLines = 1)
-        }
-    }
-}
-
-/** Which servers the VPN uses: Openlane's free servers or Proton VPN free. */
-@Composable
-fun ProviderSwitch(provider: VpnProvider, onProvider: (VpnProvider) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ProviderChip(Modifier.weight(1f), "⚡", "Free servers", "No account", provider == VpnProvider.FREE, MaterialTheme.colorScheme.primary) {
-            onProvider(VpnProvider.FREE)
-        }
-        ProviderChip(Modifier.weight(1f), "🟣", "Proton VPN", "Your own login", provider == VpnProvider.PROTON, ProtonViolet) {
-            onProvider(VpnProvider.PROTON)
-        }
-    }
-}
-
-@Composable
-private fun ProviderChip(modifier: Modifier, emoji: String, title: String, sub: String, on: Boolean, color: Color, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    val edge by animateColorAsState(if (on) color else Color.Transparent, tween(250), label = "edge")
-    Row(
-        modifier.glass(shape, strong = on).border(1.5.dp, edge, shape)
-            .background(if (on) color.copy(alpha = 0.10f) else Color.Transparent)
-            .semantics { role = Role.Tab; selected = on }
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(emoji, fontSize = 18.sp)
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (on) color else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-            Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-    }
-}
-
 /** Shown on Home (Proton tab) before a Proton login is saved. */
 @Composable
 fun ProtonSetupCard(openProton: () -> Unit) {
@@ -531,5 +460,46 @@ private fun QuickTile(modifier: Modifier, icon: androidx.compose.ui.graphics.vec
             Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(value, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
+    }
+}
+
+/** The three ways Home can protect you, in one slim sliding switch (2.1 replaces the two stacked switches). */
+enum class Service { FREE, PROTON, PROXY }
+
+@Composable
+fun ServiceSwitch(service: Service, onService: (Service) -> Unit) {
+    val pal = LocalPalette.current
+    val shape = RoundedCornerShape(20.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).glass(shape, strong = true).padding(4.dp)) {
+        val third = maxWidth / 3
+        val x by animateDpAsState(third * service.ordinal, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "svc")
+        val lead = if (service == Service.PROTON) ProtonViolet else pal.accent
+        val indicator by animateColorAsState(lead, tween(300), label = "svcColor")
+        Box(
+            Modifier.offset(x = x).width(third).fillMaxHeight().clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(indicator, pal.accent2)))
+        )
+        Row(Modifier.fillMaxWidth().fillMaxHeight()) {
+            ServiceOption(Modifier.weight(1f), Icons.Rounded.Bolt, "Free servers", service == Service.FREE) { onService(Service.FREE) }
+            ServiceOption(Modifier.weight(1f), Icons.Rounded.VerifiedUser, "Proton VPN", service == Service.PROTON) { onService(Service.PROTON) }
+            ServiceOption(Modifier.weight(1f), Icons.Rounded.Router, "Proxy only", service == Service.PROXY) { onService(Service.PROXY) }
+        }
+    }
+}
+
+@Composable
+private fun ServiceOption(modifier: Modifier, icon: ImageVector, title: String, on: Boolean, onClick: () -> Unit) {
+    val fg by animateColorAsState(if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, tween(250), label = "svcFg")
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp))
+            .semantics { role = Role.Tab; selected = on }
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
+            color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

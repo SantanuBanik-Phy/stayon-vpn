@@ -2,6 +2,9 @@ package app.openlane.vpn.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -100,7 +103,6 @@ import app.openlane.vpn.ui.FlagBubble
 import app.openlane.vpn.ui.Fmt
 import app.openlane.vpn.ui.IconBadge
 import app.openlane.vpn.ui.Pill
-import app.openlane.vpn.ui.StatTile
 import app.openlane.vpn.ui.theme.Amber
 import app.openlane.vpn.ui.theme.Azure
 import app.openlane.vpn.ui.theme.Coral
@@ -132,12 +134,28 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 18.dp),
     ) {
         Header(st)
-        Spacer(Modifier.height(12.dp))
-        ModeSwitch(mode) { Settings.setHomeMode(it) }
-        Spacer(Modifier.height(8.dp))
-        when (mode) {
-            HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps, openTools)
-            HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy)
+        Spacer(Modifier.height(14.dp))
+        val provider by Settings.provider.collectAsState()
+        val service = when {
+            mode == HomeMode.PROXY -> Service.PROXY
+            provider == VpnProvider.PROTON -> Service.PROTON
+            else -> Service.FREE
+        }
+        ServiceSwitch(service) { s ->
+            when (s) {
+                Service.PROXY -> Settings.setHomeMode(HomeMode.PROXY)
+                Service.FREE -> { Settings.setHomeMode(HomeMode.VPN); Settings.setProvider(VpnProvider.FREE) }
+                Service.PROTON -> { Settings.setHomeMode(HomeMode.VPN); Settings.setProvider(VpnProvider.PROTON) }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.animation.Crossfade(mode, animationSpec = tween(280), label = "homeMode") { m ->
+            Column {
+                when (m) {
+                    HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps, openTools)
+                    HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy)
+                }
+            }
         }
         Text(
             "No ads · No account needed · No time limits",
@@ -171,8 +189,6 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
     }
     val needsProtonLogin = selected.isProton && !proton.saved
 
-    ProviderSwitch(provider) { Settings.setProvider(it) }
-    Spacer(Modifier.height(6.dp))
     if (st.mode == Mode.PROXY && st.isActive) {
         Banner(Icons.Rounded.Router, Azure, "Proxy-only mode is on", "Connecting the VPN switches proxy mode off.")
     }
@@ -184,7 +200,7 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
             else -> onConnect(selected)
         }
     }
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(16.dp))
 
     if (vst.blocking && vst.phase != Phase.CONNECTED) {
         Banner(Icons.Rounded.Lock, Amber, "Kill switch on", "Internet is held until a server answers, so nothing leaks.")
@@ -202,45 +218,32 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         SessionSummaryCard()
         if (app.openlane.vpn.data.History.justEnded.collectAsState().value != null) Spacer(Modifier.height(12.dp))
     }
-    LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers)
+    // One card for where you are going, with Next server / Pause inside it while the VPN is on.
+    LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            CardAction(Modifier.weight(1f), Icons.Rounded.SkipNext, "Next server", enabled = vst.phase != Phase.PAUSED) { VpnController.next(ctx) }
+            if (vst.phase == Phase.PAUSED) CardAction(Modifier.weight(1f), Icons.Rounded.PlayArrow, "Resume") { VpnController.resume(ctx) }
+            else CardAction(Modifier.weight(1f), Icons.Rounded.Pause, "Pause 15 min") { VpnController.pause(ctx, 15) }
+        }
+    }
     if (selected.isProton) ProtonAccountLine(openProton)
     SplitLine(openApps)
     Spacer(Modifier.height(12.dp))
 
     ConnectedDetails(vst, Mode.VPN)
-
-    if (vst.isActive) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            FilledTonalButton(onClick = { VpnController.next(ctx) }, modifier = Modifier.weight(1f), enabled = vst.phase != Phase.PAUSED) {
-                Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Next server")
-            }
-            if (vst.phase == Phase.PAUSED) {
-                FilledTonalButton(onClick = { VpnController.resume(ctx) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Resume")
-                }
-            } else {
-                FilledTonalButton(onClick = { VpnController.pause(ctx, 15) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pause 15 min")
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-    }
     RouteMapCard(vst)
-    Spacer(Modifier.height(4.dp))
-    // Shortcuts sit below the live connection details, so Next server / Pause stay right under the location.
+    // Idle: one-tap countries come first. Then shortcuts, then the longer lists.
+    if (provider == VpnProvider.FREE) {
+        AnimatedVisibility(!vst.isActive, enter = EnterSoft, exit = ExitSoft) {
+            QuickConnect(favorites, servers.map { it.countryCode }.toSet(), onConnect)
+        }
+    }
     SectionTitle("Shortcuts")
     QuickActions(openTools, openApps)
     Spacer(Modifier.height(18.dp))
 
     when (provider) {
-        VpnProvider.FREE -> {
-            if (!vst.isActive) {
-                QuickConnect(favorites, servers.map { it.countryCode }.toSet(), onConnect)
-                Spacer(Modifier.height(18.dp))
-            }
-            FastestServers(onConnect)
-        }
+        VpnProvider.FREE -> FastestServers(onConnect)
         VpnProvider.PROTON -> {
             if (!proton.saved) {
                 ProtonSetupCard(openProton)
@@ -276,38 +279,48 @@ private fun ProxyHome(st: VpnStatus, onProxy: () -> Unit, openProxy: () -> Unit)
     ProxyCard(cfg, openProxy)
     Spacer(Modifier.height(12.dp))
     ConnectedDetails(pst, Mode.PROXY)
-    if (pst.isActive) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            if (pst.phase == Phase.PAUSED) {
-                FilledTonalButton(onClick = { VpnController.resume(ctx) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Resume")
-                }
-            } else {
-                FilledTonalButton(onClick = { VpnController.pause(ctx, 15) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pause 15 min")
-                }
-            }
+    AnimatedVisibility(pst.isActive, enter = EnterSoft, exit = ExitSoft) {
+        Column {
+            if (pst.phase == Phase.PAUSED) CardAction(Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow, "Resume") { VpnController.resume(ctx) }
+            else CardAction(Modifier.fillMaxWidth(), Icons.Rounded.Pause, "Pause 15 min") { VpnController.pause(ctx, 15) }
+            Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(12.dp))
     }
     ProxyNote()
 }
 
+/** Soft, matching enter/exit for cards that appear while connected. */
+internal val EnterSoft = androidx.compose.animation.fadeIn(tween(320, delayMillis = 60)) +
+    androidx.compose.animation.expandVertically(tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+internal val ExitSoft = androidx.compose.animation.fadeOut(tween(180)) +
+    androidx.compose.animation.shrinkVertically(tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+
 @Composable
 private fun ConnectedDetails(st: VpnStatus, mode: Mode) {
-    AnimatedVisibility(visible = st.phase == Phase.CONNECTED) {
+    AnimatedVisibility(visible = st.phase == Phase.CONNECTED, enter = EnterSoft, exit = ExitSoft) {
         Column {
-            ExitCard(st, viaProxy = mode == Mode.PROXY)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(Modifier.weight(1f), Icons.Rounded.ArrowDownward, "Download", Fmt.rate(st.rateIn), MaterialTheme.colorScheme.primary)
-                StatTile(Modifier.weight(1f), Icons.Rounded.ArrowUpward, "Upload", Fmt.rate(st.rateOut), MaterialTheme.colorScheme.secondary)
-                StatTile(Modifier.weight(1f), Icons.Rounded.DataUsage, "Used", Fmt.bytes(st.bytesIn + st.bytesOut), Amber)
-            }
-            Spacer(Modifier.height(12.dp))
-            TrafficGraph()
+            LiveCard(st, viaProxy = mode == Mode.PROXY)
             Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+/** Small pill button used inside cards (Next server, Pause). */
+@Composable
+private fun CardAction(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val pal = LocalPalette.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    Row(
+        modifier.height(42.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(pal.accent.copy(alpha = 0.16f), pal.accent2.copy(alpha = 0.16f))))
+            .border(1.dp, Brush.linearGradient(listOf(pal.accent.copy(alpha = 0.45f), pal.accent2.copy(alpha = 0.35f))), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.5f),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
@@ -354,15 +367,26 @@ private fun Header(st: VpnStatus) {
         Column {
             Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
                 brush = Brush.linearGradient(pal.gradient), fontWeight = FontWeight.Bold))
-            Text(
-                when {
-                    st.phase == Phase.CONNECTED && st.mode == Mode.PROXY -> "Proxy on"
-                    st.phase == Phase.CONNECTED -> "Protected · ${st.server?.countryName ?: ""}"
-                    st.isActive -> "Connecting…"
-                    else -> "Free VPN · no sign-up"
-                },
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // A small status light next to the words: brand colour when protected, amber while connecting.
+                val dot by animateColorAsState(
+                    when {
+                        st.phase == Phase.CONNECTED -> pal.accent
+                        st.isActive -> Amber
+                        else -> MaterialTheme.colorScheme.outline
+                    }, tween(400), label = "dot")
+                Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    when {
+                        st.phase == Phase.CONNECTED && st.mode == Mode.PROXY -> "Proxy on"
+                        st.phase == Phase.CONNECTED -> "Protected · ${st.server?.countryName ?: ""}"
+                        st.isActive -> "Connecting…"
+                        else -> "Free VPN · no sign-up"
+                    },
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                )
+            }
         }
         Spacer(Modifier.weight(1f))
         if (st.isActive && st.mode == Mode.PROXY) { Pill("PROXY", MaterialTheme.colorScheme.secondary); Spacer(Modifier.width(6.dp)) }
@@ -417,13 +441,20 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
     }
     val busy = st.phase == Phase.CONNECTING || st.phase == Phase.RECONNECTING
     val connected = st.phase == Phase.CONNECTED
-    val inf = rememberInfiniteTransition(label = "spin")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+    // The spinner only runs while connecting, so an idle or protected screen costs no frames.
+    val spin by if (busy) rememberInfiniteTransition(label = "spin")
+        .animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+        else remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // A soft press: the button sinks a little under the finger and springs back.
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
     // While protected the button shines: a band of light glides across it. No pulsing.
     val shine by app.openlane.vpn.ui.rememberShine(connected)
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(236.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(224.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2, size.height / 2)
                 val r = size.minDimension / 2
@@ -457,7 +488,8 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                 }
             }
             Box(
-                Modifier.size(140.dp)
+                Modifier.size(136.dp)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
                     .then(
                         if (connected) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
                         else Modifier.glass(CircleShape, strong = true)
@@ -481,7 +513,7 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
                             }
                         }
                     }
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    .clickable(interactionSource = press, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onToggle()
                     },
@@ -502,8 +534,18 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
             Phase.FAILED -> if (words == HeroText.PROXY) words.idle else "Not connected"
             Phase.IDLE -> words.idle
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium,
-            color = if (st.phase == Phase.IDLE || st.phase == Phase.FAILED) MaterialTheme.colorScheme.onSurface else color)
+        androidx.compose.animation.AnimatedContent(
+            targetState = title,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(tween(260, delayMillis = 60)) +
+                    androidx.compose.animation.slideInVertically(tween(320)) { it / 3 }) togetherWith
+                    androidx.compose.animation.fadeOut(tween(160))
+            },
+            label = "heroTitle",
+        ) { t ->
+            Text(t, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (st.phase == Phase.IDLE || st.phase == Phase.FAILED) MaterialTheme.colorScheme.onSurface else color)
+        }
         Spacer(Modifier.height(4.dp))
         if (st.phase == Phase.CONNECTED) {
             var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -530,7 +572,7 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit) {
+private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit, actions: @Composable () -> Unit = {}) {
     val live by ServerRepository.livePing.collectAsState()
     val protonPing by ProtonServers.ping.collectAsState()
     val places by app.openlane.vpn.data.Geo.places.collectAsState()
@@ -555,8 +597,9 @@ private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit) {
         } ?: Triple("⚡", "Fastest location", "Picked by speed, ping and load")
         else -> Triple("⚡", "Fastest location", "Picked by speed, ping and load")
     }
-    AppCard(onClick = onClick) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    AppCard {
+      Column {
+        Row(Modifier.clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             FlagBubble(flag, 46)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -573,62 +616,65 @@ private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit) {
             }
             Icon(Icons.Rounded.KeyboardArrowRight, "Change location", tint = MaterialTheme.colorScheme.primary)
         }
-    }
-}
-
-@Composable
-private fun ExitCard(st: VpnStatus, viaProxy: Boolean = false) {
-    val exit = st.exit
-    AppCard {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            when {
-                exit == null -> IconBadge(Icons.Rounded.Shield, MaterialTheme.colorScheme.onSurfaceVariant)
-                exit.matches == false -> IconBadge(Icons.Rounded.Warning, Amber)
-                else -> IconBadge(Icons.Rounded.CheckCircle, MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                if (exit == null) {
-                    Text(if (st.checkingExit) "Checking your new location…" else "Location check unavailable", style = MaterialTheme.typography.titleSmall)
-                    Text("Tunnel address ${st.localIp}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text(if (viaProxy) "Apps are seen at  ${exit.ip}" else "Your IP  ${exit.ip}", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        listOf(exit.city, exit.country).filter { it.isNotBlank() }.joinToString(", ") +
-                            (if (exit.isp.isNotBlank()) "  ·  ${exit.isp}" else ""),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
-                    )
-                }
-            }
-            if (exit != null) {
-                when (exit.matches) {
-                    true -> Pill("Verified", MaterialTheme.colorScheme.primary)
-                    false -> Pill("Differs", Amber)
-                    null -> Pill("Checked", MaterialTheme.colorScheme.secondary)
-                }
-            }
+        AnimatedVisibility(st.isActive, enter = EnterSoft, exit = ExitSoft) {
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) { actions() }
         }
+      }
     }
 }
 
+/**
+ * Everything live about the connection in one calm card: the address websites now see (checked from outside),
+ * download / upload / data used, and a smooth traffic sparkline.
+ */
 @Composable
-private fun TrafficGraph() {
+private fun LiveCard(st: VpnStatus, viaProxy: Boolean = false) {
+    val exit = st.exit
     val history by VpnController.history.collectAsState()
     val down = MaterialTheme.colorScheme.primary
     val up = MaterialTheme.colorScheme.secondary
     AppCard {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Live traffic", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(down)); Spacer(Modifier.width(4.dp))
-                Text("down", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(up)); Spacer(Modifier.width(4.dp))
-                Text("up", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when {
+                    exit == null -> IconBadge(Icons.Rounded.Shield, MaterialTheme.colorScheme.onSurfaceVariant, 36)
+                    exit.matches == false -> IconBadge(Icons.Rounded.Warning, Amber, 36)
+                    else -> IconBadge(Icons.Rounded.CheckCircle, MaterialTheme.colorScheme.primary, 36)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    if (exit == null) {
+                        Text(if (st.checkingExit) "Checking your new location…" else "Location check unavailable", style = MaterialTheme.typography.titleSmall)
+                        Text("Tunnel address ${st.localIp}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(if (viaProxy) "Apps are seen at  ${exit.ip}" else "Your IP  ${exit.ip}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        Text(
+                            listOf(exit.city, exit.country).filter { it.isNotBlank() }.joinToString(", ") +
+                                (if (exit.isp.isNotBlank()) "  ·  ${exit.isp}" else ""),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (exit != null) {
+                    Spacer(Modifier.width(6.dp))
+                    when (exit.matches) {
+                        true -> Pill("Verified", MaterialTheme.colorScheme.primary)
+                        false -> Pill("Differs", Amber)
+                        null -> Pill("Checked", MaterialTheme.colorScheme.secondary)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                MiniStat(Modifier.weight(1f), Icons.Rounded.ArrowDownward, "Download", Fmt.rate(st.rateIn), down)
+                MiniStat(Modifier.weight(1f), Icons.Rounded.ArrowUpward, "Upload", Fmt.rate(st.rateOut), up)
+                MiniStat(Modifier.weight(1f), Icons.Rounded.DataUsage, "Used", Fmt.bytes(st.bytesIn + st.bytesOut), Amber)
             }
             Spacer(Modifier.height(10.dp))
-            Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(56.dp)) {
                 if (history.size < 2) return@Canvas
                 val max = history.maxOf { maxOf(it.first, it.second) }.coerceAtLeast(1024L).toFloat()
                 val step = size.width / 59f
@@ -636,20 +682,40 @@ private fun TrafficGraph() {
                     val line = Path()
                     val area = Path()
                     val start = 60 - history.size
+                    var px = 0f; var py = 0f
                     history.forEachIndexed { i, p ->
                         val x = (start + i) * step
-                        val y = size.height - (sel(p) / max) * size.height * 0.92f
-                        if (i == 0) { line.moveTo(x, y); area.moveTo(x, size.height); area.lineTo(x, y) } else { line.lineTo(x, y); area.lineTo(x, y) }
+                        val y = size.height - (sel(p) / max) * size.height * 0.9f
+                        if (i == 0) { line.moveTo(x, y); area.moveTo(x, size.height); area.lineTo(x, y) }
+                        else {
+                            // smooth curve between points instead of sharp spikes
+                            val mx = (px + x) / 2
+                            line.cubicTo(mx, py, mx, y, x, y); area.cubicTo(mx, py, mx, y, x, y)
+                        }
+                        px = x; py = y
                     }
-                    area.lineTo((start + history.size - 1) * step, size.height)
+                    area.lineTo(px, size.height)
                     area.close()
-                    drawPath(area, Brush.verticalGradient(listOf(col.copy(alpha = 0.28f), Color.Transparent)))
+                    drawPath(area, Brush.verticalGradient(listOf(col.copy(alpha = 0.30f), Color.Transparent)))
                     drawPath(line, col, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
                 }
                 series({ it.second }, up)
                 series({ it.first }, down)
             }
         }
+    }
+}
+
+@Composable
+private fun MiniStat(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, tint: Color) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(14.dp), tint = tint)
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -666,7 +732,8 @@ private fun QuickConnect(favorites: Set<String>, available: Set<String>, onConne
     val favCountries = favorites.filter { it.startsWith("country:") }.map { it.removePrefix("country:") }
     val popular = counts.entries.sortedByDescending { it.value }.map { it.key }
     val show = (ServerRepository.FEATURED.take(4) + favCountries + ServerRepository.FEATURED.drop(4) + popular).distinct().take(14)
-    Text("Top locations", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+  Column {
+    SectionTitle("Top locations")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LocationTile("⚡", "Fastest", "Best right now", true, false, bestPing.values.minOrNull()) { onConnect(Target.Best) }
         show.forEach { cc ->
@@ -690,6 +757,7 @@ private fun QuickConnect(favorites: Set<String>, available: Set<String>, onConne
             }
         }
     }
+  }
 }
 
 @Composable

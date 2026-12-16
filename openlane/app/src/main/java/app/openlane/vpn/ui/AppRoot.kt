@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -83,7 +86,22 @@ fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
             },
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
-                AnimatedContent(targetState = sub ?: tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { route ->
+                AnimatedContent(targetState = sub ?: tab, transitionSpec = {
+                    val order = listOf("home", "servers", "tools", "settings")
+                    val from = order.indexOf(initialState)
+                    val to = order.indexOf(targetState)
+                    val ease = androidx.compose.animation.core.FastOutSlowInEasing
+                    when {
+                        // Opening a sub-screen slides it in from the side; closing slides it back out.
+                        to < 0 -> (slideInHorizontally(tween(320, easing = ease)) { it / 4 } + fadeIn(tween(240))) togetherWith
+                            fadeOut(tween(160))
+                        from < 0 -> fadeIn(tween(240, delayMillis = 40)) togetherWith
+                            (slideOutHorizontally(tween(280, easing = ease)) { it / 4 } + fadeOut(tween(200)))
+                        // Between tabs: a short glide in the direction of the tab.
+                        else -> (slideInHorizontally(tween(300, easing = ease)) { (if (to > from) 1 else -1) * it / 10 } +
+                            fadeIn(tween(240, delayMillis = 40))) togetherWith fadeOut(tween(140))
+                    }
+                }, label = "nav") { route ->
                     when (route) {
                         "home" -> HomeScreen(
                             onConnect = connectAndShow,
