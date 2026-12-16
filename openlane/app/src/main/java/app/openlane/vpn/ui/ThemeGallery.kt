@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,61 +48,49 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.ui.graphics.vector.ImageVector
 
-/** Dark, light or follow the phone: three big tiles. */
+/** Dark, light or follow the phone: one compact segmented switch. */
 @Composable
 fun AppearancePicker(modifier: Modifier = Modifier) {
     val current by Settings.appearance.collectAsState()
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val pal = LocalPalette.current
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.fillMaxWidth().height(44.dp).clip(shape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         listOf(
             Triple(Appearance.LIGHT, Icons.Rounded.LightMode, "Light"),
             Triple(Appearance.DARK, Icons.Rounded.DarkMode, "Dark"),
             Triple(Appearance.SYSTEM, Icons.Rounded.BrightnessAuto, "Auto"),
-        ).forEach { (a, icon, label) -> AppearanceTile(a, icon, label, a == current, Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-private fun AppearanceTile(a: Appearance, icon: ImageVector, label: String, selected: Boolean, modifier: Modifier) {
-    val pal = LocalPalette.current
-    val shape = RoundedCornerShape(18.dp)
-    val primary = MaterialTheme.colorScheme.primary
-    val preview = when (a) {
-        Appearance.LIGHT -> listOf(palette(pal.style, false))
-        Appearance.DARK -> listOf(palette(pal.style, true))
-        Appearance.SYSTEM -> listOf(palette(pal.style, false), palette(pal.style, true))
-    }
-    Column(
-        modifier.clip(shape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape)
-            .background(if (selected) primary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable { Settings.setAppearance(a) }
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp))) {
-            Row(Modifier.fillMaxSize()) { preview.forEach { MiniPreview(it, Modifier.weight(1f).fillMaxSize()) } }
-            Box(
-                Modifier.align(Alignment.Center).size(28.dp).clip(CircleShape)
-                    .background(if (a == Appearance.LIGHT) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center,
+        ).forEach { (a, icon, label) ->
+            val on = a == current
+            Row(
+                Modifier.weight(1f).fillMaxSize().clip(shape)
+                    .then(if (on) Modifier.background(Brush.linearGradient(pal.gradient.map { it.copy(alpha = 0.85f) })) else Modifier)
+                    .clickable { Settings.setAppearance(a) },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(icon, null, tint = if (a == Appearance.LIGHT) Color(0xFFF59E0B) else Color.White, modifier = Modifier.size(17.dp))
+                val fg = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(icon, null, tint = if (!on && a == Appearance.LIGHT) Color(0xFFF59E0B) else fg, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = fg)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-            color = if (selected) primary else MaterialTheme.colorScheme.onSurface)
     }
 }
 
-/** A grid of live theme previews, in the current dark or light look. Tapping one applies it straight away. */
+/** Small round colour swatches, five to a row, in the current dark or light look. Tapping one applies it straight away. */
 @Composable
-fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 3) {
+fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 5) {
     val current by Settings.style.collectAsState()
     val dark = LocalPalette.current.dark
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemeChoices.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { style ->
                     ThemeSwatch(style, dark, selected = style == current, modifier = Modifier.weight(1f)) { Settings.setStyle(style) }
                 }
@@ -113,30 +102,37 @@ fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 3) {
 
 @Composable
 private fun ThemeSwatch(style: ThemeStyle, dark: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val scale by animateFloatAsState(if (selected) 1f else 0.96f, label = "swatch")
-    val shape = RoundedCornerShape(18.dp)
+    val scale by animateFloatAsState(if (selected) 1f else 0.92f, label = "swatch")
     val primary = MaterialTheme.colorScheme.primary
+    val p = palette(style, dark)
     Column(
-        modifier.scale(scale).clip(shape).clickable(onClick = onClick),
+        modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1.15f).clip(shape)
-                .border(if (selected) 2.5.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, shape),
-        ) {
-            MiniPreview(palette(style, dark), Modifier.fillMaxSize())
+        Box(Modifier.size(46.dp).scale(scale), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2
+                val c = Offset(r, r)
+                drawCircle(Brush.verticalGradient(p.base), r, c)
+                drawCircle(Brush.radialGradient(listOf(p.glow[0].copy(alpha = p.glowAlpha), Color.Transparent), Offset(r, r * 0.5f), r), r, c)
+                drawCircle(Brush.linearGradient(p.gradient, Offset(r * 0.5f, r * 0.5f), Offset(r * 1.5f, r * 1.5f)), r * 0.48f, c)
+                drawCircle(Color.White.copy(alpha = 0.35f), r * 0.16f, Offset(r * 0.82f, r * 0.8f))
+            }
+            Box(
+                Modifier.fillMaxSize().border(if (selected) 2.5.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            )
             if (selected) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(primary),
+                    Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(primary),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, "Selected", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(15.dp)) }
+                ) { Icon(Icons.Rounded.Check, "Selected", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(11.dp)) }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             style.label, textAlign = TextAlign.Center, maxLines = 1,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-            color = if (selected) primary else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

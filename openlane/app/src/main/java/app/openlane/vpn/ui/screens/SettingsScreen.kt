@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -127,17 +128,19 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(AppLanguage.EN to "English", AppLanguage.BN to "বাংলা", AppLanguage.AUTO to "Auto").forEach { (l, name) ->
                     val on = language == l
-                    Column(
+                    Row(
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                             .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                             .border(if (on) 1.5.dp else 0.dp, if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
                             .clickable { Settings.setLanguage(l) }
-                            .padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(when (l) { AppLanguage.EN -> "Aa"; AppLanguage.BN -> "অ আ"; AppLanguage.AUTO -> "⚙" },
-                            style = MaterialTheme.typography.titleLarge, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                        androidx.compose.material3.Text(name, style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.titleMedium, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.width(6.dp))
+                        androidx.compose.material3.Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                             color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -151,7 +154,7 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                 app.openlane.vpn.ui.AppearancePicker(Modifier.padding(horizontal = 14.dp))
                 Spacer(Modifier.height(14.dp))
                 Text("Colour theme", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-                ThemeGallery(Modifier.padding(horizontal = 14.dp), columns = 3)
+                ThemeGallery(Modifier.padding(horizontal = 10.dp), columns = 5)
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(Icons.Rounded.BlurOn, "Glass effect", "Frosted see-through cards. Turn off for solid cards", glassOn, onChange = Settings::setGlassOn)

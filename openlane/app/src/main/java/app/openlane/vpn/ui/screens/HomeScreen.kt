@@ -10,12 +10,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -343,7 +343,7 @@ private fun Header(st: VpnStatus) {
     val pal = LocalPalette.current
     var themes by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        app.openlane.vpn.ui.OpenlaneLogo(size = 42.dp, beat = st.phase == Phase.CONNECTED)
+        app.openlane.vpn.ui.OpenlaneLogo(size = 42.dp, shine = st.phase == Phase.CONNECTED)
         Spacer(Modifier.width(10.dp))
         Column {
             Text("Openlane", style = MaterialTheme.typography.titleLarge.copy(
@@ -387,7 +387,7 @@ private fun Header(st: VpnStatus) {
                 Spacer(Modifier.height(14.dp))
                 app.openlane.vpn.ui.AppearancePicker()
                 Spacer(Modifier.height(14.dp))
-                ThemeGallery(columns = 3)
+                ThemeGallery(columns = 5)
             }
         }
     }
@@ -400,9 +400,8 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
     val target = when (st.phase) {
         Phase.CONNECTED -> pal.accent
         Phase.CONNECTING, Phase.RECONNECTING -> Amber
-        Phase.PAUSED -> Azure
-        Phase.FAILED -> Coral
-        Phase.IDLE -> MaterialTheme.colorScheme.outline
+        // Not connected (idle, paused or after a failure): the bright brand colour, never a dim red.
+        Phase.PAUSED, Phase.FAILED, Phase.IDLE -> pal.accent2
     }
     val color by animateColorAsState(target, tween(600), label = "ring")
     var lastPhase by remember { mutableStateOf(st.phase) }
@@ -411,61 +410,69 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
         lastPhase = st.phase
     }
     val busy = st.phase == Phase.CONNECTING || st.phase == Phase.RECONNECTING
-    val inf = rememberInfiniteTransition(label = "pulse")
-    val sweep by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "sweep")
-    // While protected the button beats like a heart: lub-dub, then rest.
-    val beat by app.openlane.vpn.ui.rememberHeartbeat(st.phase == Phase.CONNECTED)
     val connected = st.phase == Phase.CONNECTED
+    val inf = rememberInfiniteTransition(label = "spin")
+    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+    // While protected the button shines: a band of light glides across it. No pulsing.
+    val shine by app.openlane.vpn.ui.rememberShine(connected)
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(236.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2, size.height / 2)
                 val r = size.minDimension / 2
-                // soft glow (beats while protected)
-                val on = st.phase == Phase.CONNECTED
+                val ring = Brush.sweepGradient(pal.gradient + pal.gradient.first(), c)
+                // steady soft glow
                 drawCircle(
-                    Brush.radialGradient(listOf(color.copy(alpha = if (on) 0.26f + 0.34f * beat else 0.16f), Color.Transparent), c, r),
-                    radius = r * (if (on) 0.9f + 0.1f * beat else 1f), center = c,
+                    Brush.radialGradient(listOf(color.copy(alpha = if (connected) 0.40f else 0.20f), Color.Transparent), c, r),
+                    radius = r, center = c,
                 )
-                drawCircle(color.copy(alpha = 0.18f), radius = r * 0.80f, center = c, style = Stroke(width = 2.dp.toPx()))
                 drawCircle(color.copy(alpha = 0.10f), radius = r * 0.94f, center = c, style = Stroke(width = 1.dp.toPx()))
-                if (busy) {
-                    drawArc(
-                        Brush.sweepGradient(listOf(Color.Transparent, color), c),
-                        startAngle = sweep, sweepAngle = 260f, useCenter = false,
-                        topLeft = Offset(c.x - r * 0.80f, c.y - r * 0.80f),
-                        size = androidx.compose.ui.geometry.Size(r * 1.6f, r * 1.6f),
-                        style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                } else if (st.phase == Phase.CONNECTED) {
-                    drawCircle(Brush.sweepGradient(pal.gradient + pal.gradient.first(), c), radius = r * 0.80f, center = c,
-                        style = Stroke(width = 4.dp.toPx()))
-                    // heartbeat echo: a bright ring that swells out and fades with each beat
-                    drawCircle(Brush.sweepGradient(pal.gradient + pal.gradient.first(), c), radius = r * (0.80f + 0.13f * beat), center = c,
-                        alpha = 0.65f * beat, style = Stroke(width = (3f + 5f * beat).dp.toPx()))
-                    drawCircle(Color.White.copy(alpha = 0.35f * beat), radius = r * 0.80f, center = c, style = Stroke(width = 2.dp.toPx()))
-                } else {
-                    drawCircle(Brush.sweepGradient(pal.gradient + pal.accent, c), radius = r * 0.80f, center = c,
-                        alpha = 0.55f, style = Stroke(width = 3.dp.toPx()))
+                when {
+                    busy -> {
+                        drawCircle(color.copy(alpha = 0.18f), radius = r * 0.80f, center = c, style = Stroke(width = 2.dp.toPx()))
+                        drawArc(
+                            Brush.sweepGradient(listOf(Color.Transparent, color), c),
+                            startAngle = spin, sweepAngle = 260f, useCenter = false,
+                            topLeft = Offset(c.x - r * 0.80f, c.y - r * 0.80f),
+                            size = androidx.compose.ui.geometry.Size(r * 1.6f, r * 1.6f),
+                            style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
+                    connected -> {
+                        drawCircle(ring, radius = r * 0.80f, center = c, alpha = 0.30f, style = Stroke(width = 14.dp.toPx()))
+                        drawCircle(ring, radius = r * 0.80f, center = c, style = Stroke(width = 4.dp.toPx()))
+                        drawCircle(Color.White.copy(alpha = 0.45f), radius = r * 0.80f, center = c, style = Stroke(width = 1.dp.toPx()))
+                    }
+                    else -> {
+                        drawCircle(ring, radius = r * 0.80f, center = c, alpha = 0.18f, style = Stroke(width = 10.dp.toPx()))
+                        drawCircle(ring, radius = r * 0.80f, center = c, alpha = 0.9f, style = Stroke(width = 3.dp.toPx()))
+                    }
                 }
             }
             Box(
                 Modifier.size(140.dp)
-                    .graphicsLayer { val g = 1f + 0.045f * beat; scaleX = g; scaleY = g }
                     .then(
-                        if (st.phase == Phase.CONNECTED) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
+                        if (connected) Modifier.clip(CircleShape).background(Brush.linearGradient(pal.gradient))
                         else Modifier.glass(CircleShape, strong = true)
+                            .border(2.dp, Brush.sweepGradient(pal.gradient + pal.gradient.first()), CircleShape)
                     )
                     .drawWithContent {
+                        val w = size.width
+                        val mid = Offset(w / 2, w / 2)
+                        if (!connected) {
+                            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent), mid, w * 0.5f), w / 2, mid)
+                        }
                         drawContent()
                         if (connected) {
-                            val w = size.width
-                            // glossy top highlight, and a flash of light on every beat
-                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent),
-                                Offset(w * 0.32f, w * 0.25f), w * 0.5f), radius = w / 2, center = Offset(w / 2, w / 2))
-                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.38f * beat), Color.Transparent),
-                                Offset(w / 2, w / 2), w * 0.5f), radius = w / 2, center = Offset(w / 2, w / 2))
+                            // glossy top highlight, and a band of light gliding across
+                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
+                                Offset(w * 0.32f, w * 0.25f), w * 0.5f), radius = w / 2, center = mid)
+                            if (shine > -0.5f) {
+                                val x = shine * w
+                                drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent),
+                                    Offset(x - w * 0.28f, x - w * 0.28f), Offset(x + w * 0.28f, x + w * 0.28f)), radius = w / 2, center = mid)
+                            }
                         }
                     }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -476,7 +483,7 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
             ) {
                 Icon(
                     Icons.Rounded.PowerSettingsNew, contentDescription = if (st.isActive) words.actionOff else words.actionOn,
-                    tint = if (st.phase == Phase.CONNECTED) MaterialTheme.colorScheme.onPrimary else color,
+                    tint = if (connected) MaterialTheme.colorScheme.onPrimary else color,
                     modifier = Modifier.size(64.dp),
                 )
             }
@@ -489,7 +496,8 @@ private fun PowerHero(st: VpnStatus, words: HeroText, onToggle: () -> Unit) {
             Phase.FAILED -> if (words == HeroText.PROXY) words.idle else "Not connected"
             Phase.IDLE -> words.idle
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = if (st.phase == Phase.IDLE) MaterialTheme.colorScheme.onSurface else color)
+        Text(title, style = MaterialTheme.typography.headlineMedium,
+            color = if (st.phase == Phase.IDLE || st.phase == Phase.FAILED) MaterialTheme.colorScheme.onSurface else color)
         Spacer(Modifier.height(4.dp))
         if (st.phase == Phase.CONNECTED) {
             var now by remember { mutableLongStateOf(System.currentTimeMillis()) }

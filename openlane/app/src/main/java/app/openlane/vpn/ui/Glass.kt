@@ -96,9 +96,8 @@ fun AuroraBackground(phase: Phase, modifier: Modifier = Modifier) {
         when (phase) {
             Phase.CONNECTED -> p.accent
             Phase.CONNECTING, Phase.RECONNECTING -> Amber
-            Phase.FAILED -> Coral
             Phase.PAUSED -> p.accent2
-            Phase.IDLE -> p.glow[0]
+            Phase.FAILED, Phase.IDLE -> p.glow[0]
         }, tween(1200), label = "aurora",
     )
     val g1 by animateColorAsState(p.glow[1], tween(900), label = "g1")
