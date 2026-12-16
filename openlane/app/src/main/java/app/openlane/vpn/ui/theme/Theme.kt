@@ -63,6 +63,9 @@ private fun pal(style: ThemeStyle, dark: Boolean, base: List<Long>, glow: List<L
 val DarkPalettes: Map<ThemeStyle, Palette> = listOf(
     pal(ThemeStyle.AURORA, true, listOf(0xFF050817, 0xFF0A0F2C, 0xFF120B2E),
         listOf(0xFF8B5CF6, 0xFF4C7DFF, 0xFFFF4FA3, 0xFF8B5CF6), listOf(0xFF3DF5C8, 0xFF4C7DFF, 0xFF8B5CF6)),
+    // Plain: one flat colour, no glow. Calm and clean (dark grey-black).
+    pal(ThemeStyle.PLAIN, true, listOf(0xFF0F1014, 0xFF0F1014, 0xFF0F1014),
+        listOf(0xFF0F1014, 0xFF0F1014, 0xFF0F1014, 0xFF0F1014), listOf(0xFF2FD9B9, 0xFF4C7DFF, 0xFF8B5CF6), 0f),
     pal(ThemeStyle.MIDNIGHT, true, listOf(0xFF000000, 0xFF000000, 0xFF04050B),
         listOf(0xFF1E3A8A, 0xFF0891B2, 0xFF4C1D95, 0xFF1E40AF), listOf(0xFF22E4FF, 0xFF3B82F6, 0xFF8B5CF6), 0.32f),
     pal(ThemeStyle.OCEAN, true, listOf(0xFF021526, 0xFF03233C, 0xFF052E4C),
@@ -85,6 +88,9 @@ val DarkPalettes: Map<ThemeStyle, Palette> = listOf(
 val LightPalettes: Map<ThemeStyle, Palette> = listOf(
     pal(ThemeStyle.AURORA, false, listOf(0xFFEFF3FF, 0xFFF4F0FF, 0xFFEAF7FF),
         listOf(0xFF8B5CF6, 0xFF4C7DFF, 0xFFFF4FA3, 0xFF8B5CF6), listOf(0xFF00866E, 0xFF3557D6, 0xFF7C3AED)),
+    // Plain: pure white, no glow.
+    pal(ThemeStyle.PLAIN, false, listOf(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
+        listOf(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF), listOf(0xFF0FB5A0, 0xFF3366FF, 0xFF7C4DFF), 0f),
     pal(ThemeStyle.MIDNIGHT, false, listOf(0xFFF3F5FA, 0xFFECEFF6, 0xFFF4F4FA),
         listOf(0xFF93C5FD, 0xFF67E8F9, 0xFFC4B5FD, 0xFF93C5FD), listOf(0xFF0E7490, 0xFF1D4ED8, 0xFF6D28D9), 0.3f),
     pal(ThemeStyle.OCEAN, false, listOf(0xFFE6F7FB, 0xFFE9F5FF, 0xFFEAF2FF),

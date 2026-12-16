@@ -682,7 +682,16 @@ class OpenlaneVpnService : VpnService() {
             }
 
             // Phase 1: wait for the tunnel to come up.
-            val timeout = if (server.custom) 45_000L else if (proxy != null) 35_000L else if (server.proto == Proto.TCP) 22_000L else 18_000L
+            // Give up on a silent server sooner, so the next (faster) one gets its turn: Proton answers in a
+            // second or two when it is reachable.
+            val timeout = when {
+                server.custom -> 45_000L
+                proxy != null -> 35_000L
+                server.proton && server.proto == Proto.UDP -> 10_000L
+                server.proton -> 14_000L
+                server.proto == Proto.TCP -> 20_000L
+                else -> 14_000L
+            }
             val deadline = System.currentTimeMillis() + timeout
             while (true) {
                 val left = deadline - System.currentTimeMillis()

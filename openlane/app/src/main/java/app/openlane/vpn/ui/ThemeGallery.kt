@@ -88,7 +88,19 @@ fun AppearancePicker(modifier: Modifier = Modifier) {
 fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 5) {
     val current by Settings.style.collectAsState()
     val dark = LocalPalette.current.dark
+    val appearance by Settings.appearance.collectAsState()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // One-tap plain looks: pure white or plain dark, no colour glow.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlainButton(Modifier.weight(1f), "Plain white", Color.White, Color(0xFF12152B),
+                current == ThemeStyle.PLAIN && appearance == Appearance.LIGHT) {
+                Settings.setStyle(ThemeStyle.PLAIN); Settings.setAppearance(Appearance.LIGHT)
+            }
+            PlainButton(Modifier.weight(1f), "Plain dark", Color(0xFF0F1014), Color.White,
+                current == ThemeStyle.PLAIN && appearance == Appearance.DARK) {
+                Settings.setStyle(ThemeStyle.PLAIN); Settings.setAppearance(Appearance.DARK)
+            }
+        }
         ThemeChoices.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { style ->
@@ -158,5 +170,23 @@ private fun MiniPreview(p: Palette, modifier: Modifier) {
             androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
         drawRoundRect(p.accent, Offset(w * 0.2f, h * 0.74f), androidx.compose.ui.geometry.Size(w * 0.3f, h * 0.04f),
             androidx.compose.ui.geometry.CornerRadius(h * 0.02f))
+    }
+}
+
+
+@Composable
+private fun PlainButton(modifier: Modifier, label: String, bg: Color, fg: Color, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.height(44.dp).clip(shape).background(bg)
+            .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0x33808080), shape)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (selected) {
+            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }

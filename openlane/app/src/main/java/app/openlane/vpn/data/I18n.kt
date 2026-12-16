@@ -555,6 +555,10 @@ object I18n {
         "Set up a proxy first: Proxy → enter its address and port." to "আগে একটি প্রক্সি সেট করুন: প্রক্সি → ঠিকানা ও পোর্ট দিন।",
         "The proxy tunnel stopped. Tap to start it again." to "প্রক্সি টানেল বন্ধ হয়ে গেছে। আবার চালু করতে চাপুন।",
         // 3.0
+        "Time" to "সময়",
+        "Plain" to "সাধারণ",
+        "Plain white" to "সাধারণ সাদা",
+        "Plain dark" to "সাধারণ কালো",
         "Recent" to "সাম্প্রতিক",
         "Long-press a place to pin it" to "পিন করতে কোনো জায়গায় চেপে ধরুন",
         "Smart connect" to "স্মার্ট সংযোগ",

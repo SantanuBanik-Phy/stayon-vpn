@@ -66,21 +66,6 @@ fun IntroOverlay(onDone: () -> Unit) {
         t.animateTo(1f, tween(IntroState.durationMs, easing = LinearEasing))
         onDone()
     }
-    val facets = remember { FACETS.map { PathParser().parsePathString(it).toPath() } }
-    val bevels = remember { BEVELS.map { PathParser().parsePathString(it).toPath() } }
-    val spokes = remember { PathParser().parsePathString(SPOKES).toPath() }
-    val hex = remember { PathParser().parsePathString(HEX).toPath() }
-    val spark = remember { PathParser().parsePathString(SPARK).toPath() }
-    val glint = remember { PathParser().parsePathString(GLINT).toPath() }
-    // Direction each facet flies in from: from the gem's centre out through the facet's middle.
-    val dirs = remember {
-        BOXES.map { b ->
-            val dx = (b[0] + b[2]) / 2 - 54f
-            val dy = (b[1] + b[3]) / 2 - 54f
-            val l = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-            Offset(dx / l, dy / l)
-        }
-    }
     val v = t.value
     val fadeOut = 1f - win(v, 0.9f, 1f)
 
@@ -102,64 +87,32 @@ fun IntroOverlay(onDone: () -> Unit) {
                     radius = s * 0.5f, center = c,
                 )
                 // burst ring when the spark lights up
-                val burst = win(v, 0.42f, 0.8f)
+                val burst = win(v, 0.58f, 0.9f)
                 if (burst in 0.001f..0.999f) {
                     drawCircle(
                         Brush.sweepGradient(LogoGradient + LogoGradient.first(), c), radius = s * (0.18f + 0.34f * easeOut(burst)), center = c,
                         alpha = (1f - burst) * 0.9f, style = Stroke(width = (6f * (1f - burst) + 1f).dp.toPx()),
                     )
                 }
-                val k = s / 76f
-                translate(-16f * k, -16f * k) {
+                // The shield lands with a little bounce, the globe turns into place, the lane grows up to the star,
+                // the star pops with a ring of light, then a shine sweeps across.
+                val k = s / 74f
+                translate(-17f * k, -17.5f * k) {
                     scale(k, pivot = Offset.Zero) {
                         val centre = Offset(54f, 54f)
-                        facets.forEachIndexed { i, p ->
-                            val pi = back(win(v, 0.04f + i * 0.045f, 0.34f + i * 0.045f))
-                            val a = clamp01(win(v, 0.04f + i * 0.045f, 0.2f + i * 0.045f))
-                            if (a <= 0f) return@forEachIndexed
-                            val off = dirs[i] * (46f * (1f - pi))
-                            translate(off.x, off.y) {
-                                rotate(-70f * (1f - pi), pivot = centre) {
-                                    val b = BOXES[i]
-                                    drawPath(p, Brush.linearGradient(listOf(FACET_COLORS[i].first, FACET_COLORS[i].second), Offset(b[0], b[1]), Offset(b[2], b[3])), alpha = a)
-                                }
-                            }
-                        }
-                        val settled = win(v, 0.4f, 0.55f)
-                        if (settled > 0f) {
-                            bevels.forEach { drawPath(it, Color.Black.copy(alpha = 0.16f * settled)) }
-                            drawPath(spokes, Color.White.copy(alpha = 0.35f * settled), style = Stroke(0.6f))
-                            clipPath(hex) {
-                                drawPath(Path().apply { moveTo(20f, 52f); lineTo(52f, 20f); lineTo(62f, 20f); lineTo(20f, 62f); close() },
-                                    Color.White.copy(alpha = 0.38f * settled))
-                                val sw = win(v, 0.55f, 0.85f)
-                                if (sw in 0.001f..0.999f) {
-                                    val x = 10f + sw * 90f
-                                    drawRect(Brush.linearGradient(
-                                        listOf(Color.Transparent, Color.White.copy(alpha = 0.75f), Color.Transparent),
-                                        Offset(x - 14f, x - 14f), Offset(x + 14f, x + 14f)))
-                                }
-                            }
-                            drawPath(hex, Color.White.copy(alpha = 0.45f * settled), style = Stroke(0.9f, join = StrokeJoin.Round))
-                        }
-                        // spark pops in with a little overshoot
-                        val sp = back(win(v, 0.42f, 0.62f))
-                        if (sp > 0f) {
-                            scale(sp, pivot = centre) {
-                                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f), Color.Transparent), centre, 13f), 13f, centre)
-                                drawPath(spark, Color.White)
-                            }
-                        }
-                        // corner glint twinkles
-                        val gl = win(v, 0.66f, 0.82f)
-                        if (gl > 0f) {
-                            val g = Offset(76f, 31f)
-                            val tw = if (gl < 0.6f) back(gl / 0.6f) * 1.25f else 1.25f - 0.25f * ((gl - 0.6f) / 0.4f)
-                            scale(tw, pivot = g) {
-                                rotate(90f * (1f - gl), pivot = g) {
-                                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.66f), Color.Transparent), g, 9f), 9f, g)
-                                    drawPath(glint, Color.White)
-                                }
+                        val land = back(win(v, 0.02f, 0.32f))
+                        val shieldA = clamp01(win(v, 0.02f, 0.18f))
+                        scale(0.55f + 0.45f * land, pivot = centre) {
+                            rotate(-12f * (1f - land), pivot = centre) {
+                                drawOpenlaneMark(
+                                    shield = shieldA,
+                                    globe = easeOut(win(v, 0.16f, 0.5f)),
+                                    lane = easeOut(win(v, 0.34f, 0.62f)),
+                                    dash = v * 4f,
+                                    star = back(win(v, 0.56f, 0.74f)),
+                                    sweep = win(v, 0.62f, 0.9f).let { if (it in 0.001f..0.999f) -0.3f + it * 1.6f else -1f },
+                                    glow = halo,
+                                )
                             }
                         }
                     }

@@ -83,6 +83,14 @@ object OvpnConfig {
             cfg.append("data-ciphers ").append(list.joinToString(":")).append('\n')
         }
         if (fallback != null) cfg.append("data-ciphers-fallback ").append(fallback).append('\n')
+        if (server.proto == app.openlane.vpn.data.Proto.UDP && !server.custom) {
+            // Speed: fewer system calls per packet on UDP, and tell the server right away when we leave,
+            // so a quick reconnect (or Proton Free's one-device rule) is not held up by the old session.
+            cfg.append("fast-io\n")
+            cfg.append("explicit-exit-notify 1\n")
+        }
+        // Speed: a stuck handshake is dropped after 20 s instead of a minute, so the next server gets its turn.
+        cfg.append("hand-window 20\n")
         return cfg.toString()
     }
 }

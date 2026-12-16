@@ -63,7 +63,16 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), strong: Boolean = f
     val on by Settings.glassOn.collectAsState()
     val opacity by Settings.glassOpacity.collectAsState()
     val solid = if (strong) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
-    if (!on) {
+    // The Plain theme always uses clean solid cards with a hairline edge.
+    val plain = LocalPalette.current.style == app.openlane.vpn.data.ThemeStyle.PLAIN
+    if (plain && !dark) {
+        return this
+            .shadow(4.dp, shape, ambientColor = Color(0x1A0B1220), spotColor = Color(0x1A0B1220))
+            .clip(shape)
+            .background(if (strong) Color(0xFFF5F7FA) else Color.White)
+            .border(1.dp, Color(0xFFE6E8EE), shape)
+    }
+    if (!on || plain) {
         return this
             .shadow(if (dark) 0.dp else 6.dp, shape, ambientColor = Color(0x223557D6), spotColor = Color(0x223557D6))
             .clip(shape)

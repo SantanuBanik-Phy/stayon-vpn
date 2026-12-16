@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.VpnKey
@@ -161,6 +162,9 @@ fun ServersScreen(onConnect: (Target) -> Unit) {
                 Text("Locations", style = MaterialTheme.typography.headlineSmall)
                 Text("${servers.size} free servers in ${servers.map { it.countryCode }.distinct().size} countries · updated ${Fmt.ago(updatedAt)}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { app.openlane.vpn.ui.Nav.open.value = "map" }) {
+                Icon(Icons.Rounded.Map, "World map", tint = MaterialTheme.colorScheme.primary)
             }
             IconButton(onClick = {
                 if (!pinging) scope.launch { pingSample() }

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Openlane logo, one colour, for the quick tile and notifications. -->
+<!-- Openlane logo, one colour, for the quick tile and notifications: shield with the open lane and star. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <group android:scaleX="0.3667" android:scaleY="0.3667" android:translateX="-7.800" android:translateY="-7.800">
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M54.00,24.00 L79.98,39.00 L79.98,69.00 L54.00,84.00 L28.02,69.00 L28.02,39.00 Z M42.74,47.50 L42.74,60.50 L54.00,67.00 L65.26,60.50 L65.26,47.50 L54.00,41.00 Z M54,46 C55.06,52.24 55.76,52.94 62,54 C55.76,55.06 55.06,55.76 54,62 C52.94,55.76 52.24,55.06 46,54 C52.24,52.94 52.94,52.24 54,46 Z" />
+    <group android:scaleX="0.3333" android:scaleY="0.3333" android:translateX="-6" android:translateY="-6">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M54,21 C62,26.5 71.5,28.5 80.5,28.5 L80.5,52 C80.5,69.5 69.5,80.5 54,88 C38.5,80.5 27.5,69.5 27.5,52 L27.5,28.5 C36.5,28.5 46,26.5 54,21 Z M52.6,46 L55.4,46 L61.5,86.5 L46.5,86.5 Z M54,30 C54.8,35.3 55.7,36.2 61,37 C55.7,37.8 54.8,38.7 54,44 C53.2,38.7 52.3,37.8 47,37 C52.3,36.2 53.2,35.3 54,30 Z" />
     </group>
 </vector>

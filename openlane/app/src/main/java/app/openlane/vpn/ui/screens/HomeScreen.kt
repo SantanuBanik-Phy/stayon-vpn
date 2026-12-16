@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
@@ -703,10 +704,20 @@ private fun LiveCard(st: VpnStatus, viaProxy: Boolean = false) {
             Spacer(Modifier.height(14.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                MiniStat(Modifier.weight(1f), Icons.Rounded.ArrowDownward, "Download", Fmt.rate(st.rateIn), down)
-                MiniStat(Modifier.weight(1f), Icons.Rounded.ArrowUpward, "Upload", Fmt.rate(st.rateOut), up)
+            // Connection time, download, upload and data used, side by side.
+            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(st.connectedSince) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniStat(Modifier.weight(1f), Icons.Rounded.Timer, "Time",
+                    if (st.connectedSince > 0) Fmt.duration(now - st.connectedSince) else "–", LocalPalette.current.accent3)
                 MiniStat(Modifier.weight(1f), Icons.Rounded.DataUsage, "Used", Fmt.bytes(st.bytesIn + st.bytesOut), Amber)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniStat(Modifier.weight(1f), Icons.Rounded.ArrowDownward, "Download", Fmt.rate(st.rateIn), down,
+                    total = Fmt.bytes(st.bytesIn))
+                MiniStat(Modifier.weight(1f), Icons.Rounded.ArrowUpward, "Upload", Fmt.rate(st.rateOut), up,
+                    total = Fmt.bytes(st.bytesOut))
             }
             Spacer(Modifier.height(10.dp))
             Canvas(Modifier.fillMaxWidth().height(56.dp)) {
@@ -798,15 +809,22 @@ private fun ConnectionDetailsSheet(st: VpnStatus, viaProxy: Boolean, onClose: ()
 }
 
 @Composable
-private fun MiniStat(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, tint: Color) {
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(14.dp), tint = tint)
-            Spacer(Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+private fun MiniStat(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, tint: Color,
+                     total: String? = null) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape).background(tint.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(30.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(16.dp), tint = tint)
         }
-        Spacer(Modifier.height(2.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (total != null) Text(total, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }
 

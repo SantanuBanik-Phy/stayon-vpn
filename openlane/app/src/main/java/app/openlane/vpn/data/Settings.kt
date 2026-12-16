@@ -22,7 +22,7 @@ enum class Appearance(val label: String) { SYSTEM("Auto"), DARK("Dark"), LIGHT("
 
 /** Colour theme of the app. Each one has a dark and a light version (see [Appearance]). SYSTEM is old and means Aurora. */
 enum class ThemeStyle(val label: String) {
-    SYSTEM("Auto"), AURORA("Aurora"), MIDNIGHT("Midnight"), OCEAN("Ocean"), SUNSET("Sunset"),
+    SYSTEM("Auto"), AURORA("Aurora"), PLAIN("Plain"), MIDNIGHT("Midnight"), OCEAN("Ocean"), SUNSET("Sunset"),
     EMERALD("Emerald"), ROYAL("Gold"), NEON("Neon"), FROST("Frost"), BLOSSOM("Blossom"),
 }
 

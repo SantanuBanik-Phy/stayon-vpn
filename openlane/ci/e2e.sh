@@ -360,6 +360,16 @@ fi
 adb shell am start -n $PKG/.MainActivity --es open tools >/dev/null; sleep 3
 tap_text "Tools"; sleep 2
 for k in 1 2 3; do adb shell input swipe 540 1700 540 500 600; sleep 1; done; shot 37-tools-history
+# ---- 3.1: Plain white and Plain dark themes ----
+tap_text "Settings"; sleep 2
+tap_scroll "Plain white"; sleep 3; shot 38-plain-white-settings
+tap_text "VPN"; sleep 3; shot 38b-plain-white-home
+tap_text "Tools"; sleep 3; shot 38c-plain-white-tools
+tap_text "Settings"; sleep 2
+tap_scroll "Plain dark"; sleep 3
+tap_text "VPN"; sleep 3; shot 39-plain-dark-home
+tap_text "Settings"; sleep 2
+tap_scroll "Aurora"; sleep 2
 # ---- The opening animation, slowed down to 10 s so it can be photographed ----
 adb shell am start -n $PKG/.MainActivity --es open home >/dev/null; sleep 2
 tap_text "Disconnect" >/dev/null 2>&1 || true
