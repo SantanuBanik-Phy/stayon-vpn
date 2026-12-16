@@ -372,6 +372,7 @@ private fun Header(st: VpnStatus) {
                 val dot by animateColorAsState(
                     when {
                         st.phase == Phase.CONNECTED -> pal.accent
+                        st.phase == Phase.PAUSED -> pal.accent2
                         st.isActive -> Amber
                         else -> MaterialTheme.colorScheme.outline
                     }, tween(400), label = "dot")
@@ -381,6 +382,7 @@ private fun Header(st: VpnStatus) {
                     when {
                         st.phase == Phase.CONNECTED && st.mode == Mode.PROXY -> "Proxy on"
                         st.phase == Phase.CONNECTED -> "Protected · ${st.server?.countryName ?: ""}"
+                        st.phase == Phase.PAUSED -> "Paused"
                         st.isActive -> "Connecting…"
                         else -> "Free VPN · no sign-up"
                     },
