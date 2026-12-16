@@ -357,6 +357,44 @@ if [ -n "${PROXY_PORT:-}" ]; then
   tap_text "Back"; sleep 1
 fi
 
+# ---- 3.2: WireGuard. Share the profile of a real WireGuard server on this runner to Openlane (the way a
+#      Proton .conf is shared from a browser), confirm the import, connect, and load a page through it. ----
+if [ -n "${WG_CONF:-}" ] && [ -f "$WG_CONF" ]; then
+  adb push "$WG_CONF" /data/local/tmp/wg.conf >/dev/null
+  adb shell am start -n $PKG/.MainActivity --es open proton >/dev/null; sleep 3
+  tap_scroll "WireGuard engine"; sleep 1; shot 50-wg-section-empty
+  adb shell 'am start -n app.openlane.vpn/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$(cat /data/local/tmp/wg.conf)"' >/dev/null
+  sleep 3; shot 51-wg-import-dialog
+  tap_text "Import"; sleep 3
+  adb shell rm -f /data/local/tmp/wg.conf
+  tap_scroll "Openlane CI" >/dev/null; sleep 0
+  shot 52-wg-imported
+  wg_before=$(adb logcat -d -s Openlane:I | grep -c "WireGuard handshake done")
+  tap_text "Connect Openlane CI"
+  wg_ok=0
+  for i in $(seq 1 30); do
+    [ "$(adb logcat -d -s Openlane:I | grep -c "WireGuard handshake done")" -gt "$wg_before" ] && { wg_ok=1; break; }
+    sleep 2
+  done
+  sleep 8
+  shot 53-wg-home-connected
+  web_check "$OUT/wg"
+  wg_web=0; grep -q "^HTTP/1" "$OUT/wg-name.txt" && wg_web=1
+  wg_ipweb=0; grep -q "^HTTP/1" "$OUT/wg-ip.txt" && wg_ipweb=1
+  sudo wg show wg0 > "$OUT/wg-server.txt" 2>&1
+  wg_hs=0; sudo wg show wg0 latest-handshakes | awk '$2 > 0 { f = 1 } END { exit !f }' && wg_hs=1
+  wg_rx=$(sudo wg show wg0 transfer | awk '{print $2}')
+  tap_scroll "Connection details"; sleep 3; shot 54-wg-details
+  adb shell input keyevent 4; sleep 2
+  adb shell am start -n $PKG/.MainActivity --es open home >/dev/null; sleep 2
+  adb shell input swipe 540 700 540 1900 400; sleep 1
+  echo "wg_connected=$wg_ok wg_web=$wg_web wg_ip_web=$wg_ipweb wg_server_handshake=$wg_hs wg_server_bytes_in=$wg_rx" > "$OUT/wg.txt"
+  tap_text "Disconnect"; sleep 4
+  tap_text "Free servers"; sleep 1
+else
+  echo "wg_skipped=1" > "$OUT/wg.txt"
+fi
+
 adb shell am start -n $PKG/.MainActivity --es open tools >/dev/null; sleep 3
 tap_text "Tools"; sleep 2
 for k in 1 2 3; do adb shell input swipe 540 1700 540 500 600; sleep 1; done; shot 37-tools-history
@@ -390,9 +428,10 @@ mv -f "$OUT/ui.xml" "$OUT/last-ui.xml" 2>/dev/null || true
   cat "$OUT/proxy-test.txt" 2>/dev/null
   cat "$OUT/proton.txt" 2>/dev/null
   cat "$OUT/split.txt" 2>/dev/null
+  cat "$OUT/wg.txt" 2>/dev/null
   grep -m2 "Split tunnelling:" "$OUT/openlane-log.txt"
   cat "$OUT/home-india.txt" 2>/dev/null
-  grep "tunnel IP\|Proxy mode off\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS\|Proxy mode\|Proxy tunnel\|Proxy refused\|Proxy engine" "$OUT/openlane-log.txt"
+  grep "WireGuard\|tunnel IP\|Proxy mode off\|Exit verified\|Switching\|Tunnel up\|via .* proxy\|HTTP proxy\|SOCKS\|Proxy mode\|Proxy tunnel\|Proxy refused\|Proxy engine" "$OUT/openlane-log.txt"
 } | tee "$OUT/summary.txt"
 
 [ "$connected" = 1 ]

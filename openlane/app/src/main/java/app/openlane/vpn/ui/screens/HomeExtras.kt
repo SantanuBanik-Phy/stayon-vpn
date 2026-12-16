@@ -127,7 +127,7 @@ fun SmartConnect(proton: Boolean, onConnect: (Target) -> Unit, openProton: () ->
     val pal = LocalPalette.current
     val account by ProtonAccount.info.collectAsState()
     fun say(msg: String) = Toast.makeText(ctx, I18n.tr(msg), Toast.LENGTH_SHORT).show()
-    fun go(t: Target) { if (proton && !account.saved) openProton() else onConnect(t) }
+    fun go(t: Target) { if (proton && !account.saved && app.openlane.vpn.data.WgProfiles.forTarget(t).isEmpty()) openProton() else onConnect(t) }
 
     fun freeCountries(): Set<String> = ServerRepository.vpnGate.value.map { it.countryCode }.toSet()
     fun protonCountries(): Set<String> = ProtonServers.countries().filter { !it.paidOnly || ProtonAccount.plan.value == app.openlane.vpn.data.ProtonPlan.PAID }.map { it.code }.toSet()

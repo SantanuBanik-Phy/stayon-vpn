@@ -28,11 +28,13 @@ data class Server(
     val city: String = "",
     /** A Proton server for paid plans only (Plus, Unlimited...). */
     val protonPaid: Boolean = false,
+    /** A WireGuard profile the person imported (config holds the decrypted wg-quick text, in memory only). */
+    val wg: Boolean = false,
 ) {
     val flag: String get() = Countries.flag(countryCode)
     val speedMbps: Double get() = speedBps / 1_000_000.0
     val shortName: String get() = when {
-        custom -> name
+        custom || wg -> name
         proton -> "Proton " + name.replace("-FREE", "")
         else -> name.removePrefix("public-vpn-").let { "Server $it" }
     }
@@ -46,7 +48,7 @@ sealed class Target {
     /** Proton VPN servers (free, or every country with a paid login): fastest in [code], or fastest anywhere when null. */
     data class Proton(val code: String?) : Target()
 
-    val isProton: Boolean get() = this is Proton || (this is Single && serverId.startsWith("pv:"))
+    val isProton: Boolean get() = this is Proton || (this is Single && (serverId.startsWith("pv:") || serverId.startsWith("wg:")))
 
     fun encode(): String = when (this) {
         Best -> "best"

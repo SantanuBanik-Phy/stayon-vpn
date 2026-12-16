@@ -56,7 +56,7 @@ class OpenlaneVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var loopJob: Job? = null
     private var pauseJob: Job? = null
-    @Volatile private var session: Session? = null
+    @Volatile private var session: Running? = null
 
     /** Our copy of the current tun. Holding it keeps traffic blocked while we reconnect. */
     @Volatile private var heldTun: ParcelFileDescriptor? = null
@@ -104,6 +104,8 @@ class OpenlaneVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        // WireGuard runs in its own VPN service of this app; Android may revoke ours when that one starts.
+        if (session is WgSession) { VpnController.log("Handed the tunnel to WireGuard"); return }
         VpnController.log("VPN permission revoked or another VPN took over")
         stopVpn("Another VPN took over")
     }
@@ -169,7 +171,8 @@ class OpenlaneVpnService : VpnService() {
         }
         val target = when (val t = currentTarget) {
             is Target.Single -> current?.takeIf { !it.custom }?.let {
-                if (it.proton) Target.Proton(it.countryCode) else Target.Country(it.countryCode)
+                if (it.wg) app.openlane.vpn.data.WgProfiles.nextAfter(it.id)?.let { n -> Target.Single(n.id) } ?: t
+                else if (it.proton) Target.Proton(it.countryCode) else Target.Country(it.countryCode)
             } ?: t
             else -> t
         }
@@ -449,18 +452,26 @@ class OpenlaneVpnService : VpnService() {
     private suspend fun connectLoop(target: Target) {
         var rounds = 0
         val proton = target.isProton
-        if (proton && ProtonAccount.login() == null) {
+        // WireGuard profiles the person imported go first: they connect faster than OpenVPN.
+        val wgFirst = app.openlane.vpn.data.WgProfiles.forTarget(target)
+        val wgOnly = target is Target.Single && target.serverId.startsWith("wg:")
+        val hasLogin = ProtonAccount.login() != null
+        if (proton && !hasLogin && wgFirst.isEmpty()) {
             fail(PROTON_NO_LOGIN)
             return
         }
+        // OpenVPN servers too (as backups after WireGuard), unless only WireGuard can work here.
+        val ovpn = !wgOnly && (!proton || hasLogin)
         while (!userStopped && rounds < 4) {
             rounds++
-            if (proton) {
+            if (!ovpn) {
+                Unit
+            } else if (proton) {
                 if (heldTun == null) {
                     VpnController.update { it.copy(detail = "Loading Proton servers…") }
                     runCatching { ProtonServers.refreshIfStale() }
                 }
-                if (!ProtonServers.ready) {
+                if (!ProtonServers.ready && wgFirst.isEmpty()) {
                     fail("Proton's server list isn't loaded yet. Check your internet and try again.")
                     return
                 }
@@ -472,25 +483,35 @@ class OpenlaneVpnService : VpnService() {
             // Pings go direct even with a proxy on: they still sort out servers that are switched off.
             // If the network blocks them all, the order simply stays as ranked.
             val canProbe = heldTun == null && target !is Target.Single
-            if (proton && canProbe) {
+            if (ovpn && proton && canProbe) {
                 VpnController.update { it.copy(detail = "Testing Proton servers…") }
                 runCatching { ProtonServers.measure(ProtonServers.poolFor(target)) }
             }
             // Test a wider set from the phone, then keep the 8 that answer fastest.
-            var list = ServerRepository.candidates(target, Settings.protoPref.value, max = if (proton) 6 else if (canProbe) 16 else 8, tcpOnly = proxy != null)
-            if (list.isEmpty()) {
-                fail(
-                    if (proxy != null) "No TCP servers for this location right now. A proxy can only carry TCP servers: pick another country or turn the proxy off."
-                    else ServerRepository.error.value ?: "No servers available for this location right now."
-                )
-                return
-            }
+            var list = if (!ovpn) emptyList()
+                else ServerRepository.candidates(target, Settings.protoPref.value, max = if (proton) 6 else if (canProbe) 16 else 8, tcpOnly = proxy != null)
             if (!proton && canProbe && list.size > 1) {
                 // Measure the real round-trip from this phone, then re-rank: reachable servers first.
                 VpnController.update { it.copy(detail = "Testing ${list.size} servers…") }
                 runCatching { ServerRepository.measurePing(list) }
                 val live = ServerRepository.livePing.value
                 list = list.sortedWith(compareBy<Server>({ live[it.id] == null }, { -ServerRepository.rank(it) })).take(8)
+            }
+            if (wgFirst.isNotEmpty()) {
+                var wg = wgFirst.filterNot { ServerRepository.isBad(it.id) }.ifEmpty { wgFirst }
+                if (wg.size > 1 && target !is Target.Single) {
+                    VpnController.update { it.copy(detail = "Testing your WireGuard servers…") }
+                    wg = runCatching { app.openlane.vpn.data.WgProfiles.sortByPing(wg) }.getOrDefault(wg)
+                }
+                if (proxy != null) VpnController.log("WireGuard doesn't go through a proxy; it connects directly")
+                list = (wg.take(4) + list).take(8)
+            }
+            if (list.isEmpty()) {
+                fail(
+                    if (proxy != null) "No TCP servers for this location right now. A proxy can only carry TCP servers: pick another country or turn the proxy off."
+                    else ServerRepository.error.value ?: "No servers available for this location right now."
+                )
+                return
             }
             var droppedAfterConnect = false
             for ((i, server) in list.withIndex()) {
@@ -501,8 +522,8 @@ class OpenlaneVpnService : VpnService() {
                         blocking = heldTun != null)
                 }
                 notifyStatus(force = true)
-                VpnController.log("Trying ${server.name} (${server.ip}:${server.port}/${server.proto}) ${server.countryName}" +
-                    (proxy?.let { " via ${it.type.label} proxy ${it.host}:${it.port}" } ?: ""))
+                VpnController.log("Trying ${server.name} (${server.ip}:${server.port}/${if (server.wg) "WireGuard" else server.proto.name}) ${server.countryName}" +
+                    (proxy?.takeIf { !server.wg }?.let { " via ${it.type.label} proxy ${it.host}:${it.port}" } ?: ""))
                 val result = runSession(server)
                 if (userStopped) return
                 when (result) {
@@ -568,7 +589,7 @@ class OpenlaneVpnService : VpnService() {
     }
 
     private suspend fun runSession(server: Server): SessionResult = withContext(Dispatchers.IO) {
-        val s = Session(server)
+        val s: Running = if (server.wg) WgSession(server) else Session(server)
         session = s
         try {
             s.run()
@@ -596,7 +617,13 @@ class OpenlaneVpnService : VpnService() {
 
     // ------------------------------------------------------------------ one OpenVPN run
 
-    private inner class Session(val server: Server) : ManagementClient.Listener {
+    /** One connection attempt: an OpenVPN run ([Session]) or a WireGuard one ([WgSession]). */
+    private interface Running {
+        suspend fun run(): SessionResult
+        fun stop()
+    }
+
+    private inner class Session(val server: Server) : ManagementClient.Listener, Running {
         /** The proxy this run goes through, fixed when the session starts. */
         private val proxy: ProxyConfig? = Settings.vpnProxy()
         private val events = Channel<Ev>(Channel.UNLIMITED)
@@ -639,7 +666,7 @@ class OpenlaneVpnService : VpnService() {
         @Volatile var totalIn = 0L
         @Volatile var totalOut = 0L
 
-        suspend fun run(): SessionResult {
+        override suspend fun run(): SessionResult {
             val exe = File(applicationInfo.nativeLibraryDir, "libovpnexec.so")
             if (!exe.exists()) {
                 VpnController.log("OpenVPN engine missing at ${exe.path}")
@@ -844,7 +871,7 @@ class OpenlaneVpnService : VpnService() {
             }
         }
 
-        fun stop() {
+        override fun stop() {
             if (stopping) return
             stopping = true
             val m = mgmt
@@ -1026,6 +1053,172 @@ class OpenlaneVpnService : VpnService() {
             } catch (e: Exception) {
                 VpnController.log("Could not build the tunnel: ${e.message}")
                 return null
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ one WireGuard run
+
+    /**
+     * A WireGuard connection, run by the official WireGuard library (its own VPN service inside this app).
+     * This service stays in charge: it picks the server, shows the notification, counts traffic, checks
+     * the exit location and switches server when the connection dies.
+     */
+    private inner class WgSession(val server: Server) : Running {
+        @Volatile private var stopping = false
+        @Volatile var totalIn = 0L
+        @Volatile var totalOut = 0L
+        private val events = Channel<String>(Channel.UNLIMITED)
+        private val tunnel = object : com.wireguard.android.backend.Tunnel {
+            override fun getName() = "openlane"
+            override fun onStateChange(newState: com.wireguard.android.backend.Tunnel.State) {
+                if (newState == com.wireguard.android.backend.Tunnel.State.DOWN && !stopping) events.trySend("down")
+            }
+        }
+
+        private fun handshakeAt(stats: com.wireguard.android.backend.Statistics): Long =
+            stats.peers().maxOfOrNull { stats.peer(it)?.latestHandshakeEpochMillis() ?: 0L } ?: 0L
+
+        override suspend fun run(): SessionResult {
+            val backend = WgEngine.backend(this@OpenlaneVpnService)
+            val dns = Settings.dnsServers()
+            val cfg = try {
+                app.openlane.vpn.data.WgProfiles.runConfig(server.config, Settings.splitMode.value, Settings.splitApps.value, dns, packageName)
+            } catch (e: Exception) {
+                VpnController.log("This WireGuard profile can't be used: ${e.javaClass.simpleName}")
+                return SessionResult.FAILED
+            }
+            // Our own tun (kill switch between attempts) has to go: WireGuard brings its own.
+            closeTun()
+            VpnController.update { it.copy(detail = "Starting WireGuard…") }
+            try {
+                backend.setState(tunnel, com.wireguard.android.backend.Tunnel.State.UP, cfg)
+            } catch (e: Exception) {
+                VpnController.log("WireGuard couldn't start: ${e.message ?: e.javaClass.simpleName}")
+                return SessionResult.FAILED
+            }
+            try {
+                return watch(backend, cfg)
+            } finally {
+                stopping = true
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                    runCatching { backend.setState(tunnel, com.wireguard.android.backend.Tunnel.State.DOWN, null) }
+                }
+            }
+        }
+
+        private suspend fun watch(backend: com.wireguard.android.backend.GoBackend, cfg: com.wireguard.config.Config): SessionResult {
+            // Phase 1: wait for the handshake. A little traffic makes WireGuard start it at once.
+            VpnController.update { it.copy(detail = "Securing the tunnel…") }
+            val nudge = scope.launch(Dispatchers.IO) { runCatching { Probes.internetWorks() } }
+            val started = System.currentTimeMillis()
+            while (true) {
+                if (stopping || userStopped) { nudge.cancel(); return SessionResult.STOPPED }
+                if (events.tryReceive().isSuccess) { nudge.cancel(); return SessionResult.FAILED }
+                val hs = runCatching { handshakeAt(backend.getStatistics(tunnel)) }.getOrDefault(0L)
+                if (hs > 0) break
+                if (System.currentTimeMillis() - started > 12_000) {
+                    nudge.cancel()
+                    VpnController.log("No WireGuard handshake in 12s, giving up on this server")
+                    return SessionResult.FAILED
+                }
+                delay(200)
+            }
+            val ms = System.currentTimeMillis() - started
+            val addr = cfg.`interface`.addresses.firstOrNull { it.address is java.net.Inet4Address }?.address?.hostAddress
+                ?: cfg.`interface`.addresses.firstOrNull()?.address?.hostAddress ?: ""
+            val dnsUsed = cfg.`interface`.dnsServers.mapNotNull { it.hostAddress }
+            VpnController.log("WireGuard handshake done in ${ms} ms")
+            VpnController.update {
+                it.copy(phase = Phase.CONNECTED, detail = "Protected", localIp = addr, dns = dnsUsed,
+                    connectedSince = System.currentTimeMillis(), error = null, blocking = false)
+            }
+            VpnController.log("Connected to ${server.name} (${server.countryName}), tunnel IP $addr")
+            notifyStatus(force = true)
+
+            // Phase 2: connected. Count traffic every second and watch for the tunnel dying.
+            val watchers = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val unhealthy = Channel<Unit>(Channel.CONFLATED)
+            if (Settings.verifyExit.value) watchers.launch { verifyExit() }
+            if (Settings.healthCheck.value) watchers.launch { if (!healthy()) unhealthy.trySend(Unit) }
+            try {
+                var lastIn = -1L
+                var lastOut = -1L
+                var lastAt = 0L
+                var quietSince = 0L
+                while (true) {
+                    if (stopping || userStopped) return SessionResult.STOPPED
+                    if (events.tryReceive().isSuccess) {
+                        if (VpnService.prepare(this@OpenlaneVpnService) != null) {
+                            scope.launch { stopVpn("Another VPN took over") }
+                            return SessionResult.STOPPED
+                        }
+                        VpnController.log("WireGuard stopped unexpectedly")
+                        return SessionResult.DROPPED
+                    }
+                    if (unhealthy.tryReceive().isSuccess) {
+                        VpnController.log("Connected but pages don't load, switching server")
+                        return SessionResult.DROPPED
+                    }
+                    val st = runCatching { backend.getStatistics(tunnel) }.getOrNull()
+                    if (st != null) {
+                        val now = System.currentTimeMillis()
+                        val rx = st.totalRx()
+                        val tx = st.totalTx()
+                        totalIn = rx; totalOut = tx
+                        if (lastIn >= 0 && now > lastAt) {
+                            val secs = (now - lastAt) / 1000.0
+                            val dIn = (rx - lastIn).coerceAtLeast(0)
+                            val dOut = (tx - lastOut).coerceAtLeast(0)
+                            val rIn = (dIn / secs).toLong()
+                            val rOut = (dOut / secs).toLong()
+                            VpnController.update { it.copy(bytesIn = rx, bytesOut = tx, rateIn = rIn, rateOut = rOut) }
+                            VpnController.pushRate(rIn, rOut)
+                            app.openlane.vpn.data.Usage.add(dIn + dOut)
+                            // Sending but nothing back, and no fresh handshake for 3 minutes: the server is gone.
+                            if (dOut > 0 && dIn == 0L) { if (quietSince == 0L) quietSince = now } else if (dIn > 0) quietSince = 0L
+                            val hs = handshakeAt(st)
+                            if (quietSince > 0 && now - quietSince > 45_000 && hs > 0 && now - hs > 180_000) {
+                                VpnController.log("WireGuard server stopped answering, switching")
+                                return SessionResult.DROPPED
+                            }
+                        }
+                        lastIn = rx; lastOut = tx; lastAt = now
+                        notifyStatus(force = false)
+                    }
+                    delay(1000)
+                }
+            } finally {
+                watchers.cancel()
+            }
+        }
+
+        private suspend fun verifyExit() {
+            delay(800)
+            VpnController.update { it.copy(checkingExit = true) }
+            val info = Probes.exitInfo(server.countryCode.takeIf { it.isNotBlank() })
+            if (stopping || session !== this) {
+                VpnController.update { it.copy(checkingExit = false) }
+                return
+            }
+            VpnController.update { it.copy(exit = info ?: it.exit, checkingExit = false) }
+            if (info != null) VpnController.log("Exit verified: ${info.ip} ${info.city}, ${info.country} (${info.isp})")
+            else VpnController.log("Could not verify the exit location")
+        }
+
+        /** True when pages load through the tunnel (checked twice before giving up). */
+        private suspend fun healthy(): Boolean {
+            delay(4000)
+            if (Probes.internetWorks()) return true
+            delay(3000)
+            return Probes.internetWorks()
+        }
+
+        override fun stop() {
+            if (stopping) return
+            stopping = true
+            thread(isDaemon = true) {
+                runCatching { WgEngine.backend(this@OpenlaneVpnService).setState(tunnel, com.wireguard.android.backend.Tunnel.State.DOWN, null) }
             }
         }
     }

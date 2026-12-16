@@ -37,6 +37,21 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
+            <!-- Share or open a WireGuard .conf (e.g. from Proton's website). Openlane always asks before importing. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/x-wireguard-profile" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/x-wireguard-profile" />
+            </intent-filter>
         </activity>
 
         <service
@@ -44,7 +59,8 @@
             android:exported="true"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">
-            <intent-filter>
+            <!-- Higher priority than the WireGuard library's service, so Always-on VPN starts this one. -->
+            <intent-filter android:priority="10">
                 <action android:name="android.net.VpnService" />
             </intent-filter>
             <meta-data

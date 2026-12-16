@@ -140,7 +140,7 @@ object ServerRepository {
 
     fun all(): List<Server> = CustomProfiles.servers.value + _vpnGate.value
 
-    fun find(id: String): Server? = if (ProtonServers.isProtonId(id)) ProtonServers.byId(id) else all().firstOrNull { it.id == id }
+    fun find(id: String): Server? = if (id.startsWith("wg:")) WgProfiles.byId(id) else if (ProtonServers.isProtonId(id)) ProtonServers.byId(id) else all().firstOrNull { it.id == id }
 
     fun isStale(): Boolean = System.currentTimeMillis() - _updatedAt.value > MAX_AGE_MS || _vpnGate.value.isEmpty()
 
@@ -252,7 +252,7 @@ object ServerRepository {
     // ---- smart selection ----
 
     fun markBad(id: String, forMs: Long = 20 * 60 * 1000L) { synchronized(badUntil) { badUntil[id] = System.currentTimeMillis() + forMs } }
-    private fun isBad(id: String) = synchronized(badUntil) { (badUntil[id] ?: 0) > System.currentTimeMillis() }
+    fun isBad(id: String) = synchronized(badUntil) { (badUntil[id] ?: 0) > System.currentTimeMillis() }
 
     /** Servers to try for a target, best first. Custom profiles are only used when picked directly. */
     /** Higher is better: fast, close, not crowded, well rated by VPN Gate. */

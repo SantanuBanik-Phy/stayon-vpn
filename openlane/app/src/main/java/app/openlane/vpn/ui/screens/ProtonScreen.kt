@@ -117,7 +117,7 @@ fun ProtonScreen(onBack: () -> Unit, onConnect: (Target) -> Unit) {
     }
 
     val connect: (Target) -> Unit = { t ->
-        if (!ProtonAccount.info.value.saved) {
+        if (!ProtonAccount.info.value.saved && app.openlane.vpn.data.WgProfiles.forTarget(t).isEmpty()) {
             Toast.makeText(ctx, I18n.tr("Add your Proton login first."), Toast.LENGTH_SHORT).show()
         } else {
             Settings.setProvider(VpnProvider.PROTON)
@@ -157,7 +157,7 @@ fun ProtonScreen(onBack: () -> Unit, onConnect: (Target) -> Unit) {
         }
 
         // ---- login ----
-        SectionTitle("Your Proton login")
+        SectionTitle("Your Proton login (OpenVPN)")
         if (info.saved && !editing) {
             AppCard {
                 Column(Modifier.padding(16.dp)) {
@@ -269,6 +269,13 @@ fun ProtonScreen(onBack: () -> Unit, onConnect: (Target) -> Unit) {
                 }
             }
         }
+
+        // ---- WireGuard: the fastest way in ----
+        WireGuardSection(onConnect = { t ->
+            Settings.setProvider(VpnProvider.PROTON)
+            Settings.setHomeMode(app.openlane.vpn.data.HomeMode.VPN)
+            onConnect(t)
+        })
 
         // ---- servers ----
         Row(verticalAlignment = Alignment.CenterVertically) {

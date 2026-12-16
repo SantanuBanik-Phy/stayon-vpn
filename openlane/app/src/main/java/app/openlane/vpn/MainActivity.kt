@@ -90,11 +90,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.getStringExtra(EXTRA_OPEN)?.let { app.openlane.vpn.ui.Nav.open.value = it }
+        app.openlane.vpn.ui.WgImport.handleIntent(this, intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) intent?.getStringExtra(EXTRA_OPEN)?.let { app.openlane.vpn.ui.Nav.open.value = it }
+        if (savedInstanceState == null) app.openlane.vpn.ui.WgImport.handleIntent(this, intent)
         intent?.getIntExtra("intro_ms", 0)?.takeIf { it in 500..20000 }?.let { app.openlane.vpn.ui.IntroState.durationMs = it }
         enableEdgeToEdge()
         setContent {
@@ -118,6 +120,7 @@ class MainActivity : ComponentActivity() {
                         exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(350)) +
                             androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(350), targetScale = 1.06f),
                     ) { app.openlane.vpn.ui.WelcomeTour { Settings.setOnboarded() } }
+                    app.openlane.vpn.ui.WgImportDialog()
                     if (intro) app.openlane.vpn.ui.IntroOverlay { app.openlane.vpn.ui.IntroState.shown = true; intro = false }
                 }
             }

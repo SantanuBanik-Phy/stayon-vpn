@@ -192,7 +192,8 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         provider == VpnProvider.PROTON -> last?.takeIf { it.isProton } ?: Target.Proton(null)
         else -> last?.takeIf { !it.isProton } ?: Target.Best
     }
-    val needsProtonLogin = selected.isProton && !proton.saved
+    val wgProfiles by app.openlane.vpn.data.WgProfiles.servers.collectAsState()
+    val needsProtonLogin = selected.isProton && !proton.saved && wgProfiles.let { app.openlane.vpn.data.WgProfiles.forTarget(selected).isEmpty() }
 
     if (st.mode == Mode.PROXY && st.isActive) {
         Banner(Icons.Rounded.Router, Azure, "Proxy-only mode is on", "Connecting the VPN switches proxy mode off.")
@@ -619,7 +620,7 @@ private fun LocationCard(st: VpnStatus, selected: Target, onClick: () -> Unit, a
                     if (server.proton) listOf(server.city, server.shortName).filter { it.isNotBlank() }.joinToString(" · ")
                     else places[server.ip]?.label?.takeIf { it.isNotBlank() } ?: server.shortName
                 )
-                append(" · "); append(server.proto.name)
+                append(" · "); append(if (server.wg) "WireGuard" else server.proto.name)
             },
         )
         selected is Target.Proton && selected.code != null -> Triple(Countries.flag(selected.code), Countries.name(selected.code), "Proton · fastest server in this country")
@@ -777,7 +778,7 @@ private fun ConnectionDetailsSheet(st: VpnStatus, viaProxy: Boolean, onClose: ()
             add("Server" to s.shortName)
             add("Location" to listOf(s.city, Countries.name(s.countryCode, s.countryName)).filter { it.isNotBlank() }.joinToString(", "))
             add("Server address" to "${s.ip}:${s.port}")
-            add("Protocol" to "OpenVPN · ${s.proto.name}")
+            add("Protocol" to if (s.wg) "WireGuard · UDP" else "OpenVPN · ${s.proto.name}")
             if (s.operator.isNotBlank()) add("Run by" to s.operator)
         }
         exit?.let {

@@ -173,7 +173,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "version=3.1.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
+          echo "version=3.2.${{ github.run_number }} sha=${{ github.sha }} run=${{ github.run_id }}" > dist/build-info.txt
           cp openlane/app/src/main/assets/proton.json dist/proton.json
           gh release upload "$DROPBOX" dist/* --repo "${{ github.repository }}" --clobber
 
@@ -199,10 +199,14 @@ jobs:
       - name: Start a test proxy (HTTP + SOCKS5, login required)
         run: nohup python3 openlane/ci/testproxy.py 8899 openlane e2e-pass > testproxy.log 2>&1 &
 
+      - name: Start a WireGuard test server (fresh keys, this run only)
+        run: bash openlane/ci/wgserver.sh || echo "WireGuard server could not start; the WireGuard test will be skipped"
+
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           PROXY_PORT: '8899'
+          WG_CONF: openlane-e2e-wg.conf
         with:
           api-level: 34
           target: google_apis
