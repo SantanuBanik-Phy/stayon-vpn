@@ -1,8 +1,8 @@
 {
-  "versionCode": 143,
-  "versionName": "3.1.43",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.1.43.apk",
-  "sha256": "a40dff5d4b27b14db344e042c2e5193987d4291844ebbe221b2161bd86ef31c9",
-  "size": 10213336,
-  "notes": "Openlane 3.1: a brand-new logo (a shield with the world inside and an open lane to a star), Plain white and Plain dark themes, connection time with download, upload and data used on Home, faster OpenVPN connects, and the world map on Locations."
+  "versionCode": 145,
+  "versionName": "3.2.45",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.2.45.apk",
+  "sha256": "da809aadfa2db5dc256e77cf1fd09378a46d17f3425b8d27146813ce1a6263e7",
+  "size": 14602629,
+  "notes": "Openlane 3.2: the WireGuard engine. Import the WireGuard file from your Proton account (free or paid: account.protonvpn.com, Downloads, WireGuard configuration) and connect in about a second, usually much faster than OpenVPN. Proton mode on Home uses your WireGuard servers first. Keys stay encrypted on your phone."
 }
