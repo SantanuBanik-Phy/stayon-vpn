@@ -1,8 +1,8 @@
 {
-  "versionCode": 138,
-  "versionName": "2.1.38",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-2.1.38.apk",
-  "sha256": "dbca28f9c81c9bbbe4b81bd9f34a8454bad37a2742e4e63029e17d199dae125f",
-  "size": 10141432,
-  "notes": "Openlane 2.1: cleaner, calmer Home. One slim Free / Proton / Proxy switch, Next server and Pause inside the location card, one Live card for your IP, speeds and a smooth traffic graph. Status light in the header, softer button press, smoother screen transitions, lighter animations."
+  "versionCode": 142,
+  "versionName": "3.0.42",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.0.42.apk",
+  "sha256": "db1cb4627315b3492944f3ab14cc0de704867998cdc3d7c9de1db7d08d56184c",
+  "size": 10214316,
+  "notes": "Openlane 3.0, the big one: a full-screen world map (pinch, zoom, tap a glowing pin to connect), Recent places you can pin, Smart connect for Streaming, Gaming, Privacy and Near me, rotating IP, pause for 5, 15 or 60 minutes, weekly protection stats, a connection details sheet and a welcome tour. Smoother animations everywhere. Bangla included."
 }
