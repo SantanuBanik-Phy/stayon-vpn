@@ -341,6 +341,8 @@ for k in 1 2 3; do adb shell input swipe 540 1700 540 500 600; sleep 1; done; sh
 adb shell am start -n $PKG/.MainActivity --es open home >/dev/null; sleep 2
 tap_text "Disconnect" >/dev/null 2>&1 || true
 adb shell am force-stop $PKG; sleep 2
+# The CI emulator runs with animations switched off, which makes the intro end at once; turn them on for this.
+adb shell settings put global animator_duration_scale 1; adb shell settings put global transition_animation_scale 1; adb shell settings put global window_animation_scale 1
 adb shell am start -n $PKG/.MainActivity --ei intro_ms 10000 >/dev/null; sleep 1.5
 for k in 1 2 3 4 5 6 7 8 9 10; do shot "40-intro-slow-$k"; sleep 0.4; done
 { echo "# Openlane log"; adb logcat -d -s Openlane:V; } > "$OUT/openlane-log.txt"
