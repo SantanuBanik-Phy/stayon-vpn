@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
@@ -110,6 +111,13 @@ class MainActivity : ComponentActivity() {
                 var intro by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!app.openlane.vpn.ui.IntroState.shown) }
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                     AppRoot(onConnect = ::requestConnect, onProxy = ::requestProxy)
+                    val onboarded by Settings.onboarded.collectAsState()
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !onboarded && !intro,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(400)),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(350)) +
+                            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(350), targetScale = 1.06f),
+                    ) { app.openlane.vpn.ui.WelcomeTour { Settings.setOnboarded() } }
                     if (intro) app.openlane.vpn.ui.IntroOverlay { app.openlane.vpn.ui.IntroState.shown = true; intro = false }
                 }
             }

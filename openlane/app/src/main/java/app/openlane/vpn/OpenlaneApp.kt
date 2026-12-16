@@ -35,6 +35,22 @@ class OpenlaneApp : Application() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
             app.openlane.vpn.vpn.VpnController.status.collect { runCatching { app.openlane.vpn.data.History.onStatus(it) } }
         }
+        // Rotating IP: while the VPN is connected, move to a fresh server every N minutes (if turned on).
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
+            var lastRotate = 0L
+            while (true) {
+                kotlinx.coroutines.delay(15_000)
+                val min = Settings.rotateMinutes.value
+                val st = app.openlane.vpn.vpn.VpnController.status.value
+                if (min <= 0 || st.phase != app.openlane.vpn.vpn.Phase.CONNECTED || st.mode != app.openlane.vpn.vpn.Mode.VPN) continue
+                val since = maxOf(st.connectedSince, lastRotate)
+                if (since > 0 && System.currentTimeMillis() - since >= min * 60_000L) {
+                    lastRotate = System.currentTimeMillis()
+                    app.openlane.vpn.vpn.VpnController.log("Rotating IP: moving to a fresh server (every $min min)")
+                    runCatching { app.openlane.vpn.vpn.VpnController.next(this@OpenlaneApp) }
+                }
+            }
+        }
     }
 
     private fun createChannels() {

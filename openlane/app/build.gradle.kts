@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = 100 + run
-        versionName = "2.1.$run"
+        versionName = "3.0.$run"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 

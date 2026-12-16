@@ -122,6 +122,10 @@ object Settings {
     private val _provider = flow(VpnProvider.FREE); val provider: StateFlow<VpnProvider> = _provider.asStateFlow()
     /** Also send VPN connections through the saved proxy (for networks that block VPNs). */
     private val _vpnViaProxy = flow(false); val vpnViaProxy: StateFlow<Boolean> = _vpnViaProxy.asStateFlow()
+    /** Connections pinned to the top of Home's Recent row (Target.encode() strings). */
+    private val _pinned = flow<List<String>>(emptyList()); val pinned: StateFlow<List<String>> = _pinned.asStateFlow()
+    /** Rotating IP: move to a fresh server every N minutes while connected (0 = off). */
+    private val _rotateMinutes = flow(0); val rotateMinutes: StateFlow<Int> = _rotateMinutes.asStateFlow()
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("openlane", Context.MODE_PRIVATE)
@@ -175,6 +179,8 @@ object Settings {
         _watch.value = prefs.getStringSet("watch", null)?.toSet() ?: setOf("IN", "GB", "BD")
         _autoUpdate.value = prefs.getBoolean("auto_update", true)
         _skipVersion.value = prefs.getInt("skip_version", 0)
+        _pinned.value = (prefs.getString("pinned", "") ?: "").split('|').filter { it.isNotBlank() }
+        _rotateMinutes.value = prefs.getInt("rotate_min", 0)
     }
 
     fun toggleWatch(code: String) {
@@ -227,6 +233,11 @@ object Settings {
     fun vpnProxy(): ProxyConfig? = _proxy.value.takeIf { it.enabled && _vpnViaProxy.value }
     fun setDynamicColor(v: Boolean) { _dynamicColor.value = v; prefs.edit().putBoolean("dynamic_color", v).apply() }
     fun setLastTarget(v: String?) { _lastTarget.value = v; prefs.edit().putString("last_target", v).apply() }
+    fun togglePinned(key: String) {
+        val v = if (key in _pinned.value) _pinned.value - key else (listOf(key) + _pinned.value).take(6)
+        _pinned.value = v; prefs.edit().putString("pinned", v.joinToString("|")).apply()
+    }
+    fun setRotateMinutes(v: Int) { _rotateMinutes.value = v; prefs.edit().putInt("rotate_min", v).apply() }
     fun setOnboarded() { _onboarded.value = true; prefs.edit().putBoolean("onboarded", true).apply() }
 
     /** DNS servers to hand to Android, or empty to use whatever the VPN server pushes. */

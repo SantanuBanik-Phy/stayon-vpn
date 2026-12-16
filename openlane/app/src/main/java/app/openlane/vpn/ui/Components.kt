@@ -1,5 +1,7 @@
 package app.openlane.vpn.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.height
@@ -183,5 +185,23 @@ object Fmt {
             m < 60 * 24 -> "${m / 60} h ago"
             else -> "${m / (60 * 24)} d ago"
         }
+    }
+}
+
+
+/** Home's sections glide in one after another the first time it shows (once per app start). */
+object RevealState { @Volatile var done = false }
+
+@Composable
+fun Modifier.reveal(index: Int): Modifier {
+    if (RevealState.done) return this
+    val a = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(index * 70L)
+        a.animateTo(1f, androidx.compose.animation.core.tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    return this.graphicsLayer {
+        alpha = a.value
+        translationY = (1f - a.value) * 28.dp.toPx()
     }
 }

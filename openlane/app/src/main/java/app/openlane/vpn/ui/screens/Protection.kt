@@ -242,3 +242,82 @@ private fun whenText(ts: Long): String {
     return if (day.format(Date(ts)) == day.format(now)) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
     else SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ts))
 }
+
+/**
+ * Time protected over the last 7 days, as bars, with the daily average and how it compares with the week before.
+ * Everything stays on this phone.
+ */
+@Composable
+fun WeeklyStatsCard() {
+    val daily by History.daily.collectAsState()
+    val pal = LocalPalette.current
+    val cal = java.util.Calendar.getInstance()
+    val days = (6 downTo 0).map { back ->
+        val c = cal.clone() as java.util.Calendar
+        c.add(java.util.Calendar.DAY_OF_YEAR, -back)
+        c.timeInMillis
+    }
+    val values = days.map { daily[History.dayKey(it)] ?: 0L }
+    val prev = (13 downTo 7).sumOf { back ->
+        val c = cal.clone() as java.util.Calendar
+        c.add(java.util.Calendar.DAY_OF_YEAR, -back)
+        daily[History.dayKey(c.timeInMillis)] ?: 0L
+    }
+    val total = values.sum()
+    val max = (values.maxOrNull() ?: 0L).coerceAtLeast(60_000L)
+    // Bars grow in once when the card appears.
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
+    val grow by animateFloatAsState(if (shown) 1f else 0f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "grow")
+    val dayFmt = SimpleDateFormat("EEE", Locale.getDefault())
+    AppCard {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text("Time protected · 7 days", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(hours(total), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Daily average", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(hours(total / 7), style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            if (prev > 0 || total > 0) {
+                val change = if (prev > 0) ((total - prev) * 100 / prev).toInt() else 100
+                Text(
+                    when {
+                        prev == 0L -> "New this week"
+                        change >= 0 -> "Up $change% on the week before"
+                        else -> "Down ${-change}% on the week before"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (prev == 0L || change >= 0) pal.accent else Amber,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                values.forEachIndexed { i, v ->
+                    val today = i == 6
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val frac = (v.toFloat() / max).coerceIn(0f, 1f)
+                        Canvas(Modifier.fillMaxWidth().height(86.dp)) {
+                            val h = size.height * (0.04f + 0.96f * frac) * grow
+                            val w = size.width * 0.62f
+                            val x = (size.width - w) / 2
+                            drawRoundRect(
+                                Brush.verticalGradient(if (v > 0) listOf(pal.accent, pal.accent2) else listOf(pal.accent.copy(alpha = 0.18f), pal.accent2.copy(alpha = 0.18f)),
+                                    startY = size.height - h, endY = size.height),
+                                topLeft = Offset(x, size.height - h), size = Size(w, h),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2),
+                                alpha = if (today) 1f else 0.8f,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(dayFmt.format(Date(days[i])).take(3), style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (today) FontWeight.Bold else FontWeight.Normal),
+                            color = if (today) pal.accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}

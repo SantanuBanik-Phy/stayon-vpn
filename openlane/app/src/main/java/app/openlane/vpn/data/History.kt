@@ -33,6 +33,10 @@ object History {
     private val _justEnded = MutableStateFlow<Session?>(null)
     val justEnded: StateFlow<Session?> = _justEnded.asStateFlow()
 
+    /** Time protected per day (yyyyMMdd -> ms), last 70 days, for the weekly stats. */
+    private val _daily = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val daily: StateFlow<Map<String, Long>> = _daily.asStateFlow()
+
     private var curStart = 0L
     private var curCountry = ""
     private var curPlace = ""
@@ -43,6 +47,40 @@ object History {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("openlane_history", Context.MODE_PRIVATE)
         _sessions.value = runCatching { parse(prefs.getString("sessions", "[]") ?: "[]") }.getOrDefault(emptyList())
+        _daily.value = runCatching {
+            val o = JSONObject(prefs.getString("daily", "{}") ?: "{}")
+            o.keys().asSequence().associateWith { o.getLong(it) }
+        }.getOrDefault(emptyMap())
+        // First run with daily totals: seed them from the sessions we already have.
+        if (_daily.value.isEmpty() && _sessions.value.isNotEmpty()) {
+            _sessions.value.forEach { addDaily(it) }
+            saveDaily()
+        }
+    }
+
+    fun dayKey(ts: Long): String = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date(ts))
+
+    /** Splits a session over the days it covers. */
+    private fun addDaily(s: Session) {
+        val m = _daily.value.toMutableMap()
+        var t = s.start
+        val cal = java.util.Calendar.getInstance()
+        while (t < s.end) {
+            cal.timeInMillis = t
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
+            cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            val stop = minOf(s.end, cal.timeInMillis)
+            val k = dayKey(t)
+            m[k] = (m[k] ?: 0L) + (stop - t)
+            t = stop
+        }
+        _daily.value = m.entries.sortedByDescending { it.key }.take(70).associate { it.key to it.value }
+    }
+
+    private fun saveDaily() {
+        val o = JSONObject(); _daily.value.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("daily", o.toString()).apply()
     }
 
     /** Called on every status change. */
@@ -70,6 +108,7 @@ object History {
                     val list = (listOf(s) + _sessions.value).take(30)
                     _sessions.value = list
                     prefs.edit().putString("sessions", write(list)).apply()
+                    addDaily(s); saveDaily()
                 }
             }
         }
@@ -80,7 +119,8 @@ object History {
     fun clear() {
         _sessions.value = emptyList()
         _justEnded.value = null
-        prefs.edit().remove("sessions").apply()
+        _daily.value = emptyMap()
+        prefs.edit().remove("sessions").remove("daily").apply()
     }
 
     private fun write(list: List<Session>): String = JSONArray().apply {

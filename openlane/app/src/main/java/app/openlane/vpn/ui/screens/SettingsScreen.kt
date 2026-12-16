@@ -255,6 +255,16 @@ fun SettingsScreen(openApps: () -> Unit, openLog: () -> Unit, openProxy: () -> U
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Rotating IP", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                Text("Move to a fresh server (and a new address) every few minutes while connected. Harder to track.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+                val rotate by Settings.rotateMinutes.collectAsState()
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "Off", 10 to "10 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
+                        FilterChip(selected = rotate == m, onClick = { Settings.setRotateMinutes(m) }, label = { Text(label) })
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingRow(Icons.Rounded.Router, "Proxy",
                     when {
                         !proxy.enabled -> "Not set up. Use one for proxy-only mode, or if your network blocks VPNs"

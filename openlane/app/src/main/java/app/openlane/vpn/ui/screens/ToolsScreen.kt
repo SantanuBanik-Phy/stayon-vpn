@@ -220,6 +220,8 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Un
         SectionTitle("Data used")
         UsageCard()
 
+        SectionTitle("This week")
+        WeeklyStatsCard()
         SectionTitle("Recent connections")
         HistoryCard()
 

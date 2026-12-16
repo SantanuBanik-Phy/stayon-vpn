@@ -65,7 +65,7 @@ fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
     LaunchedEffect(openRequest) {
         when (val r = openRequest) {
             "home", "servers", "tools", "settings" -> { tab = r; sub = null }
-            "proxy", "log", "apps", "proton" -> sub = r
+            "proxy", "log", "apps", "proton", "map" -> sub = r
         }
         Nav.open.value = null
     }
@@ -111,6 +111,7 @@ fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
                             openProton = { sub = "proton" },
                             openApps = { sub = "apps" },
                             openTools = { tab = "tools" },
+                            openMap = { sub = "map" },
                         )
                         "servers" -> ServersScreen(onConnect = connectAndShow)
                         "tools" -> ToolsScreen(openLog = { sub = "log" }, openProxy = { sub = "proxy" }, openProton = { sub = "proton" }, openApps = { sub = "apps" })
@@ -120,6 +121,7 @@ fun AppRoot(onConnect: (Target) -> Unit, onProxy: () -> Unit = {}) {
                         "log" -> LogScreen(onBack = { sub = null })
                         "proxy" -> ProxyScreen(onBack = { sub = null })
                         "proton" -> ProtonScreen(onBack = { sub = null }, onConnect = connectAndShow)
+                        "map" -> app.openlane.vpn.ui.screens.MapScreen(onBack = { sub = null }, onConnect = connectAndShow, openProton = { sub = "proton" })
                     }
                 }
             }

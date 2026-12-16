@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -61,6 +62,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import app.openlane.vpn.ui.Text
 import app.openlane.vpn.ui.SectionTitle
+import app.openlane.vpn.ui.reveal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,6 +128,7 @@ fun HomeScreen(
     openProton: () -> Unit,
     openApps: () -> Unit = {},
     openTools: () -> Unit = {},
+    openMap: () -> Unit = {},
 ) {
     val st by VpnController.status.collectAsState()
     val mode by Settings.homeMode.collectAsState()
@@ -133,7 +136,8 @@ fun HomeScreen(
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 18.dp),
     ) {
-        Header(st)
+        LaunchedEffect(Unit) { delay(1500); app.openlane.vpn.ui.RevealState.done = true }
+        Box(Modifier.reveal(0)) { Header(st) }
         Spacer(Modifier.height(14.dp))
         val provider by Settings.provider.collectAsState()
         val service = when {
@@ -141,18 +145,18 @@ fun HomeScreen(
             provider == VpnProvider.PROTON -> Service.PROTON
             else -> Service.FREE
         }
-        ServiceSwitch(service) { s ->
+        Box(Modifier.reveal(1)) { ServiceSwitch(service) { s ->
             when (s) {
                 Service.PROXY -> Settings.setHomeMode(HomeMode.PROXY)
                 Service.FREE -> { Settings.setHomeMode(HomeMode.VPN); Settings.setProvider(VpnProvider.FREE) }
                 Service.PROTON -> { Settings.setHomeMode(HomeMode.VPN); Settings.setProvider(VpnProvider.PROTON) }
             }
-        }
+        } }
         Spacer(Modifier.height(4.dp))
         androidx.compose.animation.Crossfade(mode, animationSpec = tween(280), label = "homeMode") { m ->
             Column {
                 when (m) {
-                    HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps, openTools)
+                    HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps, openTools, openMap)
                     HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy)
                 }
             }
@@ -168,7 +172,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () -> Unit, openProton: () -> Unit, openApps: () -> Unit, openTools: () -> Unit) {
+private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () -> Unit, openProton: () -> Unit, openApps: () -> Unit, openTools: () -> Unit, openMap: () -> Unit) {
     val lastTarget by Settings.lastTarget.collectAsState()
     val favorites by Settings.favorites.collectAsState()
     val servers by ServerRepository.vpnGate.collectAsState()
@@ -192,12 +196,14 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
     if (st.mode == Mode.PROXY && st.isActive) {
         Banner(Icons.Rounded.Router, Azure, "Proxy-only mode is on", "Connecting the VPN switches proxy mode off.")
     }
-    PowerHero(vst, HeroText.VPN) {
-        when {
-            vst.phase == Phase.PAUSED -> VpnController.resume(ctx)
-            vst.isActive -> VpnController.disconnect(ctx)
-            needsProtonLogin -> openProton()
-            else -> onConnect(selected)
+    Box(Modifier.reveal(2)) {
+        PowerHero(vst, HeroText.VPN) {
+            when {
+                vst.phase == Phase.PAUSED -> VpnController.resume(ctx)
+                vst.isActive -> VpnController.disconnect(ctx)
+                needsProtonLogin -> openProton()
+                else -> onConnect(selected)
+            }
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -219,11 +225,12 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         if (app.openlane.vpn.data.History.justEnded.collectAsState().value != null) Spacer(Modifier.height(12.dp))
     }
     // One card for where you are going, with Next server / Pause inside it while the VPN is on.
+    Column(Modifier.reveal(3)) {
     LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             CardAction(Modifier.weight(1f), Icons.Rounded.SkipNext, "Next server", enabled = vst.phase != Phase.PAUSED) { VpnController.next(ctx) }
             if (vst.phase == Phase.PAUSED) CardAction(Modifier.weight(1f), Icons.Rounded.PlayArrow, "Resume") { VpnController.resume(ctx) }
-            else CardAction(Modifier.weight(1f), Icons.Rounded.Pause, "Pause 15 min") { VpnController.pause(ctx, 15) }
+            else PauseAction(Modifier.weight(1f)) { m -> VpnController.pause(ctx, m) }
         }
     }
     if (selected.isProton) ProtonAccountLine(openProton)
@@ -231,7 +238,11 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
     Spacer(Modifier.height(12.dp))
 
     ConnectedDetails(vst, Mode.VPN)
-    RouteMapCard(vst)
+    }
+    Column(Modifier.reveal(4)) {
+    RouteMapCard(vst, onOpen = openMap)
+    RecentRow(proton = provider == VpnProvider.PROTON, onConnect = { t -> if (t.isProton && !proton.saved) openProton() else onConnect(t) })
+    SmartConnect(proton = provider == VpnProvider.PROTON, onConnect = onConnect, openProton = openProton)
     // Idle: one-tap countries come first. Then shortcuts, then the longer lists.
     if (provider == VpnProvider.FREE) {
         AnimatedVisibility(!vst.isActive, enter = EnterSoft, exit = ExitSoft) {
@@ -241,6 +252,7 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
     SectionTitle("Shortcuts")
     QuickActions(openTools, openApps)
     Spacer(Modifier.height(18.dp))
+    }
 
     when (provider) {
         VpnProvider.FREE -> FastestServers(onConnect)
@@ -282,7 +294,7 @@ private fun ProxyHome(st: VpnStatus, onProxy: () -> Unit, openProxy: () -> Unit)
     AnimatedVisibility(pst.isActive, enter = EnterSoft, exit = ExitSoft) {
         Column {
             if (pst.phase == Phase.PAUSED) CardAction(Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow, "Resume") { VpnController.resume(ctx) }
-            else CardAction(Modifier.fillMaxWidth(), Icons.Rounded.Pause, "Pause 15 min") { VpnController.pause(ctx, 15) }
+            else PauseAction(Modifier.fillMaxWidth()) { m -> VpnController.pause(ctx, m) }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -301,6 +313,24 @@ private fun ConnectedDetails(st: VpnStatus, mode: Mode) {
         Column {
             LiveCard(st, viaProxy = mode == Mode.PROXY)
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** Pause, with a small menu: 5 minutes, 15 minutes or an hour (like the big VPN apps). */
+@Composable
+private fun PauseAction(modifier: Modifier, onPause: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        CardAction(Modifier.fillMaxWidth(), Icons.Rounded.Pause, "Pause") { open = true }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(5 to "5 min", 15 to "15 min", 60 to "1 hour").forEach { (m, label) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { Icon(Icons.Rounded.Pause, null, Modifier.size(18.dp)) },
+                    onClick = { open = false; onPause(m) },
+                )
+            }
         }
     }
 }
@@ -635,7 +665,10 @@ private fun LiveCard(st: VpnStatus, viaProxy: Boolean = false) {
     val history by VpnController.history.collectAsState()
     val down = MaterialTheme.colorScheme.primary
     val up = MaterialTheme.colorScheme.secondary
-    AppCard {
+    val rotate by Settings.rotateMinutes.collectAsState()
+    var details by remember { mutableStateOf(false) }
+    if (details) ConnectionDetailsSheet(st, viaProxy) { details = false }
+    AppCard(onClick = { details = true }) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when {
@@ -703,6 +736,62 @@ private fun LiveCard(st: VpnStatus, viaProxy: Boolean = false) {
                 }
                 series({ it.second }, up)
                 series({ it.first }, down)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (rotate > 0 && !viaProxy) {
+                    Icon(Icons.Rounded.Autorenew, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Rotating IP every $rotate min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("Connection details", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.KeyboardArrowRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/** Every detail about the tunnel, in a sheet (like NordVPN's "Show connection details"). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConnectionDetailsSheet(st: VpnStatus, viaProxy: Boolean, onClose: () -> Unit) {
+    val s = st.server
+    val exit = st.exit
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    val rows = buildList {
+        if (viaProxy) add("Proxy" to st.proxyLabel)
+        else if (s != null) {
+            add("Server" to s.shortName)
+            add("Location" to listOf(s.city, Countries.name(s.countryCode, s.countryName)).filter { it.isNotBlank() }.joinToString(", "))
+            add("Server address" to "${s.ip}:${s.port}")
+            add("Protocol" to "OpenVPN · ${s.proto.name}")
+            if (s.operator.isNotBlank()) add("Run by" to s.operator)
+        }
+        exit?.let {
+            add("Your IP" to it.ip)
+            add("Seen in" to listOf(it.city, it.country).filter { x -> x.isNotBlank() }.joinToString(", "))
+            if (it.isp.isNotBlank()) add("Network" to it.isp)
+        }
+        if (st.localIp.isNotBlank()) add("Tunnel address" to st.localIp)
+        if (st.dns.isNotEmpty()) add("DNS" to st.dns.joinToString(", "))
+        if (st.connectedSince > 0) add("Connected for" to Fmt.duration(now - st.connectedSince))
+        add("Downloaded" to Fmt.bytes(st.bytesIn))
+        add("Uploaded" to Fmt.bytes(st.bytesOut))
+    }
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Text("Connection details", style = MaterialTheme.typography.titleLarge)
+            Text("Only on this phone. Nothing is sent anywhere.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            rows.forEachIndexed { i, (k, v) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.Top) {
+                    Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(130.dp))
+                    Text(v, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+                }
+                if (i < rows.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)))
             }
         }
     }

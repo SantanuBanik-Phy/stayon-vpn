@@ -103,6 +103,12 @@ adb shell am start -W -n $PKG/.MainActivity
 for k in 1 2 3 4 5 6 7 8; do shot "00-intro-$k"; done
 sleep 8
 tap_text "__close_system_dialogs__" >/dev/null   # only closes an emulator "isn't responding" dialog, if any
+# 3.0: a short welcome tour shows once after the intro. Photograph it, then skip.
+shot 00c-welcome-1
+tap_text "Next" >/dev/null 2>&1; sleep 2; shot 00c-welcome-2
+tap_text "Next" >/dev/null 2>&1; sleep 2; shot 00c-welcome-3
+tap_text "Next" >/dev/null 2>&1; sleep 2; shot 00c-welcome-4
+tap_text "Get started" >/dev/null 2>&1 || tap_text "Skip" >/dev/null 2>&1; sleep 2
 shot 01-home-idle
 tap_text "Locations"; sleep 6; shot 02-locations
 tap_text "Tools"; sleep 3; shot 03-tools
@@ -148,7 +154,9 @@ adb shell input swipe 540 700 540 1900 400; sleep 2
 shot 07-after-next-server
 
 # Pause, then resume.
-tap_scroll "Pause 15 min"; sleep 4
+tap_scroll "Pause"; sleep 2
+shot 07a-pause-menu
+tap_text "15 min"; sleep 4
 adb shell input swipe 540 700 540 1900 400; sleep 1
 shot 07b-paused
 paused=$(adb logcat -d -s Openlane:I | grep -c "Paused for")
@@ -160,9 +168,22 @@ for i in $(seq 1 60); do
 done
 sleep 6
 
+# ---- 3.0: connection details sheet, and the full-screen world map while connected ----
+tap_scroll "Connection details"; sleep 3; shot 07c-connection-details
+adb shell input keyevent 4; sleep 2
+adb shell am start -n $PKG/.MainActivity --es open map >/dev/null; sleep 4; shot 07d-world-map
+tap_text "Zoom in" >/dev/null 2>&1; sleep 2; shot 07e-world-map-zoomed
+tap_text "Back" >/dev/null 2>&1; sleep 2
+adb shell input swipe 540 700 540 1900 400; sleep 1
+adb shell input swipe 540 700 540 1900 400; sleep 1
+
 tap_text "Disconnect" 540 585
 sleep 4
 shot 08-disconnected
+# Home now shows Recent and Smart connect below the map
+adb shell input swipe 540 1800 540 700 500; sleep 2; shot 08b-home-recent-smart
+adb shell input swipe 540 700 540 1900 400; sleep 1
+adb shell input swipe 540 700 540 1900 400; sleep 1
 # ---- Themes: switch from the home screen sheet, then in Settings ----
 tap_text "Themes"; sleep 3; shot 09-theme-sheet
 tap_text "Sunset"; sleep 3

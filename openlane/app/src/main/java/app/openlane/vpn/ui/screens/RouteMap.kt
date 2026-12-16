@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ fun homeCountry(ctx: Context): String {
  * light dashes run along it (your traffic going out through the tunnel).
  */
 @Composable
-fun RouteMapCard(st: VpnStatus) {
+fun RouteMapCard(st: VpnStatus, onOpen: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val pal = LocalPalette.current
     val home = remember { homeCountry(ctx) }
@@ -79,7 +80,7 @@ fun RouteMapCard(st: VpnStatus) {
         }
     }
 
-    AppCard {
+    AppCard(onClick = onOpen) {
         Column(Modifier.padding(14.dp)) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(WorldMap.COLS / WorldMap.ROWS.toFloat())) {
                 val cw = size.width / WorldMap.COLS
@@ -133,6 +134,10 @@ fun RouteMapCard(st: VpnStatus) {
                 }
                 if (on && from != null && to != null) {
                     Text("≈ ${distanceKm(from, to)} km", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (onOpen != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.OpenInFull, "Open the world map", tint = pal.accent, modifier = Modifier.size(16.dp))
                 }
             }
         }
