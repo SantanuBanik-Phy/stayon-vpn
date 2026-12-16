@@ -1,8 +1,8 @@
 {
-  "versionCode": 142,
-  "versionName": "3.0.42",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.0.42.apk",
-  "sha256": "db1cb4627315b3492944f3ab14cc0de704867998cdc3d7c9de1db7d08d56184c",
-  "size": 10214316,
-  "notes": "Openlane 3.0, the big one: a full-screen world map (pinch, zoom, tap a glowing pin to connect), Recent places you can pin, Smart connect for Streaming, Gaming, Privacy and Near me, rotating IP, pause for 5, 15 or 60 minutes, weekly protection stats, a connection details sheet and a welcome tour. Smoother animations everywhere. Bangla included."
+  "versionCode": 143,
+  "versionName": "3.1.43",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.1.43.apk",
+  "sha256": "a40dff5d4b27b14db344e042c2e5193987d4291844ebbe221b2161bd86ef31c9",
+  "size": 10213336,
+  "notes": "Openlane 3.1: a brand-new logo (a shield with the world inside and an open lane to a star), Plain white and Plain dark themes, connection time with download, upload and data used on Home, faster OpenVPN connects, and the world map on Locations."
 }
