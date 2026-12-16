@@ -1,8 +1,8 @@
 {
-  "versionCode": 132,
-  "versionName": "1.9.32",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.9.32.apk",
-  "sha256": "90874fbfc623c32c22ea83215c21f38405452368075b92150f28dd9e483644d1",
-  "size": 10115812,
-  "notes": "Openlane 1.9: a glossier, shining gem logo; while protected the button shines with a gliding band of light (no more pulsing); when not connected the button stays bright in your theme colours instead of dim red; smaller theme picker with a slim Light / Dark / Auto switch and round colour swatches; slimmer language buttons."
+  "versionCode": 136,
+  "versionName": "2.0.36",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-2.0.36.apk",
+  "sha256": "329ccd20996a5d3c57a0419706b26d177f2e585884fc156a27123a87b7fc72e5",
+  "size": 10139128,
+  "notes": "Openlane 2.0: animated logo intro when the app opens, live route map on Home (you to server with distance), protection score with one-tap fixes, recent connections history and a session summary after you disconnect. Bangla included."
 }
