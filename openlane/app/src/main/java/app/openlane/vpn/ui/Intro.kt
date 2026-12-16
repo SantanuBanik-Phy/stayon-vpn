@@ -38,7 +38,11 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** Shown once each time the app starts (not when coming back to it). */
-object IntroState { @Volatile var shown = false }
+object IntroState {
+    @Volatile var shown = false
+    /** Length of the intro; the phone test slows it down to take pictures of it. */
+    @Volatile var durationMs = 2100
+}
 
 private fun clamp01(x: Float) = x.coerceIn(0f, 1f)
 private fun easeOut(x: Float) = 1f - (1f - clamp01(x)).pow(3)
@@ -59,7 +63,7 @@ private fun win(t: Float, from: Float, to: Float) = clamp01((t - from) / (to - f
 fun IntroOverlay(onDone: () -> Unit) {
     val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        t.animateTo(1f, tween(2100, easing = LinearEasing))
+        t.animateTo(1f, tween(IntroState.durationMs, easing = LinearEasing))
         onDone()
     }
     val facets = remember { FACETS.map { PathParser().parsePathString(it).toPath() } }

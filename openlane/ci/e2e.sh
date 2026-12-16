@@ -131,6 +131,8 @@ tap_text "VPN"; sleep 2
 { echo "# before next"; adb logcat -d -s Openlane:I; } > "$OUT/log-before-next.txt"
 adb shell input swipe 540 1900 540 700 400; sleep 2
 shot 05b-home-route-map
+adb shell input swipe 540 1500 540 900 500; sleep 2; shot 05c-home-map-connected
+adb shell input swipe 540 900 540 1500 500; sleep 2
 tap_text "Next server"
 next_ok=0
 for i in $(seq 1 60); do
@@ -335,6 +337,12 @@ fi
 adb shell am start -n $PKG/.MainActivity --es open tools >/dev/null; sleep 3
 tap_text "Tools"; sleep 2
 for k in 1 2 3; do adb shell input swipe 540 1700 540 500 600; sleep 1; done; shot 37-tools-history
+# ---- The opening animation, slowed down to 10 s so it can be photographed ----
+adb shell am start -n $PKG/.MainActivity --es open home >/dev/null; sleep 2
+tap_text "Disconnect" >/dev/null 2>&1 || true
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n $PKG/.MainActivity --ei intro_ms 10000 >/dev/null; sleep 1.5
+for k in 1 2 3 4 5 6 7 8 9 10; do shot "40-intro-slow-$k"; sleep 0.4; done
 { echo "# Openlane log"; adb logcat -d -s Openlane:V; } > "$OUT/openlane-log.txt"
 adb logcat -d -s OpenlaneEngine:V > "$OUT/engine-log.txt"
 adb logcat -d '*:E' | tail -n 300 > "$OUT/errors.txt"

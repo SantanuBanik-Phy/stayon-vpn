@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) intent?.getStringExtra(EXTRA_OPEN)?.let { app.openlane.vpn.ui.Nav.open.value = it }
+        intent?.getIntExtra("intro_ms", 0)?.takeIf { it in 500..20000 }?.let { app.openlane.vpn.ui.IntroState.durationMs = it }
         enableEdgeToEdge()
         setContent {
             OpenlaneTheme {
