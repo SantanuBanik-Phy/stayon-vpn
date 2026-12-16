@@ -198,6 +198,10 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         Spacer(Modifier.height(12.dp))
     }
 
+    if (!vst.isActive) {
+        SessionSummaryCard()
+        if (app.openlane.vpn.data.History.justEnded.collectAsState().value != null) Spacer(Modifier.height(12.dp))
+    }
     LocationCard(vst, selected, onClick = if (selected.isProton) openProton else openServers)
     if (selected.isProton) ProtonAccountLine(openProton)
     SplitLine(openApps)
@@ -222,6 +226,8 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
         }
         Spacer(Modifier.height(16.dp))
     }
+    RouteMapCard(vst)
+    Spacer(Modifier.height(4.dp))
     // Shortcuts sit below the live connection details, so Next server / Pause stay right under the location.
     SectionTitle("Shortcuts")
     QuickActions(openTools, openApps)

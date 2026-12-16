@@ -47,6 +47,9 @@ object I18n {
         .replace("never", "কখনো না")
 
     private val PATTERNS: List<Pair<Regex, (List<String>) -> String>> = listOf(
+        Regex("""(\d+) quick fixes below""") to { g -> "নিচে ${g[1]}টি দ্রুত সমাধান" },
+        Regex("""(\d+) sessions · (.+) protected""") to { g -> "${g[1]}টি সেশন · ${g[2]} সুরক্ষিত" },
+        Regex("""(.+) protected · (.+)""") to { g -> "${g[1]} সুরক্ষিত · ${g[2]}" },
         Regex("""All (\d+) Proton countries""") to { g -> "প্রোটনের সব ${g[1]}টি দেশ" },
         Regex("""Search (\d+) countries""") to { g -> "${g[1]}টি দেশ খুঁজুন" },
         Regex("""(\d+) countries · tap for the fastest""") to { g -> "${g[1]}টি দেশ · দ্রুততমের জন্য ট্যাপ করুন" },
@@ -106,6 +109,42 @@ object I18n {
     )
 
     private val BN: Map<String, String> = mapOf(
+        // 2.0
+        "Protection check" to "সুরক্ষা যাচাই",
+        "Protection score" to "সুরক্ষা স্কোর",
+        "Excellent" to "চমৎকার",
+        "Good" to "ভালো",
+        "Needs attention" to "মনোযোগ দরকার",
+        "Exposed" to "অরক্ষিত",
+        "of 100" to "১০০-এর মধ্যে",
+        "Fix" to "ঠিক করুন",
+        "Everything you can switch on is on." to "চালু করার মতো সবকিছুই চালু আছে।",
+        "Connected and encrypting" to "সংযুক্ত ও এনক্রিপ্ট করছে",
+        "Not connected right now" to "এখন সংযুক্ত নয়",
+        "Location" to "অবস্থান",
+        "Exit address checked from outside" to "বাইরের দিক থেকে ঠিকানা যাচাই করা হয়েছে",
+        "Not verified yet" to "এখনো যাচাই হয়নি",
+        "Checked after you connect" to "কানেক্ট করার পর যাচাই হবে",
+        "Internet held while reconnecting" to "আবার কানেক্ট হওয়ার সময় ইন্টারনেট আটকে রাখে",
+        "Off: traffic can leak during a reconnect" to "বন্ধ: আবার কানেক্ট হওয়ার সময় ডেটা ফাঁস হতে পারে",
+        "Ad & tracker blocking" to "বিজ্ঞাপন ও ট্র্যাকার ব্লক",
+        "Ads and trackers blocked by DNS" to "DNS দিয়ে বিজ্ঞাপন ও ট্র্যাকার ব্লক",
+        "Off: ads and trackers get through" to "বন্ধ: বিজ্ঞাপন ও ট্র্যাকার ঢুকে পড়ে",
+        "Always-on VPN" to "সবসময়-চালু ভিপিএন",
+        "Android starts Openlane by itself" to "Android নিজেই Openlane চালু করে",
+        "Connect once to check" to "যাচাই করতে একবার কানেক্ট করুন",
+        "Off in Android settings" to "Android সেটিংসে বন্ধ",
+        "Auto-heal" to "নিজে থেকে সারানো",
+        "Dead links found and servers switched" to "অচল সংযোগ ধরে সার্ভার বদলায়",
+        "Off: a stuck connection stays stuck" to "বন্ধ: আটকে যাওয়া সংযোগ আটকেই থাকে",
+        "You hear about it if the VPN drops" to "ভিপিএন বিচ্ছিন্ন হলে আপনি জানতে পারবেন",
+        "Off: drops are silent" to "বন্ধ: বিচ্ছিন্ন হলে কিছু জানাবে না",
+        "Recent connections" to "সাম্প্রতিক সংযোগ",
+        "Clear history" to "ইতিহাস মুছুন",
+        "Session summary" to "সেশনের সারাংশ",
+        "Proxy only" to "শুধু প্রক্সি",
+        "Your connections show up here: where, how long and how much data. Kept only on this phone." to "আপনার সংযোগগুলো এখানে দেখাবে: কোথায়, কতক্ষণ আর কত ডেটা। শুধু এই ফোনেই রাখা হয়।",
+        "You are here · pick a place and connect" to "আপনি এখানে · একটি জায়গা বেছে কানেক্ট করুন",
         // 1.8
         "Appearance" to "ধরন",
         "Colour theme" to "রঙের থিম",

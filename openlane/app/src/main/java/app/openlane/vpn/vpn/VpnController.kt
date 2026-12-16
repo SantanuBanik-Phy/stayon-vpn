@@ -55,6 +55,10 @@ data class VpnStatus(
 
 /** Shared state between the VPN service and the UI, plus the commands the UI sends. */
 object VpnController {
+    /** Android's "Always-on VPN" for Openlane: true/false once the VPN service has run, null before that. */
+    val alwaysOn = MutableStateFlow<Boolean?>(null)
+    /** Android's "Block connections without VPN" for Openlane (same rule as [alwaysOn]). */
+    val lockdown = MutableStateFlow<Boolean?>(null)
     private val _status = MutableStateFlow(VpnStatus())
     val status: StateFlow<VpnStatus> = _status.asStateFlow()
 

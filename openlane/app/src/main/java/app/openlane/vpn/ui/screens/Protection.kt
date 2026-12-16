@@ -1,0 +1,244 @@
+package app.openlane.vpn.ui.screens
+
+import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.openlane.vpn.data.Countries
+import app.openlane.vpn.data.DnsMode
+import app.openlane.vpn.data.History
+import app.openlane.vpn.data.Session
+import app.openlane.vpn.data.Settings
+import app.openlane.vpn.ui.AppCard
+import app.openlane.vpn.ui.Fmt
+import app.openlane.vpn.ui.IconBadge
+import app.openlane.vpn.ui.Text
+import app.openlane.vpn.ui.theme.Amber
+import app.openlane.vpn.ui.theme.LocalPalette
+import app.openlane.vpn.vpn.Phase
+import app.openlane.vpn.vpn.VpnController
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class Check(val title: String, val okText: String, val badText: String, val points: Int, val ok: Boolean, val fix: (() -> Unit)?)
+
+/** A 0-100 protection score with what's on and one-tap fixes for what isn't. */
+@Composable
+fun ProtectionCheckCard() {
+    val ctx = LocalContext.current
+    val pal = LocalPalette.current
+    val st by VpnController.status.collectAsState()
+    val kill by Settings.killSwitch.collectAsState()
+    val dns by Settings.dnsMode.collectAsState()
+    val failover by Settings.autoFailover.collectAsState()
+    val health by Settings.healthCheck.collectAsState()
+    val drop by Settings.dropAlert.collectAsState()
+    val alwaysOn by VpnController.alwaysOn.collectAsState()
+    val openVpnSettings: () -> Unit = {
+        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    val connected = st.phase == Phase.CONNECTED
+    val checks = listOf(
+        Check("VPN", "Connected and encrypting", "Not connected right now", 30, st.isActive, null),
+        Check("Location", "Exit address checked from outside", if (connected) "Not verified yet" else "Checked after you connect", 10,
+            connected && st.exit?.matches != false && st.exit != null, null),
+        Check("Kill switch", "Internet held while reconnecting", "Off: traffic can leak during a reconnect", 15, kill) { Settings.setKillSwitch(true) },
+        Check("Ad & tracker blocking", "Ads and trackers blocked by DNS", "Off: ads and trackers get through", 15,
+            dns == DnsMode.ADBLOCK || dns == DnsMode.FAMILY || dns == DnsMode.MALWARE) { Settings.setDnsMode(DnsMode.ADBLOCK) },
+        Check("Always-on VPN", "Android starts Openlane by itself", if (alwaysOn == null) "Connect once to check" else "Off in Android settings", 15,
+            alwaysOn == true, openVpnSettings),
+        Check("Auto-heal", "Dead links found and servers switched", "Off: a stuck connection stays stuck", 10, failover && health) {
+            Settings.setAutoFailover(true); Settings.setHealthCheck(true)
+        },
+        Check("Drop alerts", "You hear about it if the VPN drops", "Off: drops are silent", 5, drop) { Settings.setDropAlert(true) },
+    )
+    val score = checks.filter { it.ok }.sumOf { it.points }
+    val shown by animateFloatAsState(score / 100f, tween(900), label = "score")
+    val grade = when {
+        score >= 85 -> "Excellent"
+        score >= 60 -> "Good"
+        score >= 35 -> "Needs attention"
+        else -> "Exposed"
+    }
+    val gradeColor = when {
+        score >= 85 -> pal.accent
+        score >= 60 -> pal.accent2
+        else -> Amber
+    }
+    AppCard {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    Canvas(Modifier.size(84.dp)) {
+                        val w = 9.dp.toPx()
+                        val tl = Offset(w / 2, w / 2)
+                        val sz = Size(size.width - w, size.height - w)
+                        drawArc(track, 135f, 270f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
+                        drawArc(Brush.sweepGradient(pal.gradient + pal.gradient.first(), center), 135f, 270f * shown, false, tl, sz,
+                            style = Stroke(w, cap = StrokeCap.Round))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.material3.Text("$score", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                        Text("of 100", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Protection score", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(grade, style = MaterialTheme.typography.titleLarge, color = gradeColor)
+                    val todo = checks.count { !it.ok && it.fix != null }
+                    Text(if (todo == 0) "Everything you can switch on is on." else "$todo quick fixes below",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            checks.forEach { c ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (c.ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline, null,
+                        tint = if (c.ok) pal.accent else Amber, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(c.title, style = MaterialTheme.typography.titleSmall)
+                        Text(if (c.ok) c.okText else c.badText, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    }
+                    if (!c.ok && c.fix != null) TextButton(onClick = c.fix) { Text("Fix") }
+                    else Text("+${c.points}", style = MaterialTheme.typography.labelMedium,
+                        color = if (c.ok) pal.accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** Recent connections, newest first. */
+@Composable
+fun HistoryCard() {
+    val sessions by History.sessions.collectAsState()
+    AppCard {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            if (sessions.isEmpty()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.History, size = 36)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Your connections show up here: where, how long and how much data. Kept only on this phone.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                val total = sessions.sumOf { it.durationMs }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${sessions.size} sessions · ${hours(total)} protected", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { History.clear() }) { Text("Clear history") }
+                }
+                sessions.take(6).forEach { SessionRow(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionRow(s: Session) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Text(if (s.proxy) "🔀" else Countries.flag(s.country), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                when {
+                    s.proxy -> "Proxy only"
+                    s.country.isNotBlank() -> Countries.name(s.country) + if (s.proton) " · Proton" else ""
+                    else -> "VPN"
+                },
+                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text("${whenText(s.start)} · ${s.place}".trimEnd(' ', '·'), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(shortDuration(s.durationMs), style = MaterialTheme.typography.labelLarge)
+            Text(Fmt.bytes(s.bytes), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Shown on Home right after a connection ends. */
+@Composable
+fun SessionSummaryCard() {
+    val s by History.justEnded.collectAsState()
+    val pal = LocalPalette.current
+    val session = s ?: return
+    AppCard {
+        Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Rounded.Shield, pal.accent, 40)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Session summary", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${shortDuration(session.durationMs)} protected · ${Fmt.bytes(session.bytes)}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (session.proxy) "Proxy only" else listOf(Countries.flag(session.country) + " " + Countries.name(session.country), session.place)
+                        .filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                )
+            }
+            IconButton(onClick = { History.dismissSummary() }) { Icon(Icons.Rounded.Close, "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+private fun shortDuration(ms: Long): String {
+    val m = ms / 60_000
+    return when {
+        m < 1 -> "${(ms / 1000).coerceAtLeast(1)} s"
+        m < 60 -> "$m min"
+        else -> "${m / 60} h ${m % 60} min"
+    }
+}
+
+private fun hours(ms: Long): String {
+    val h = ms / 3_600_000.0
+    return if (h < 1) "${ms / 60_000} min" else String.format(Locale.US, "%.1f h", h)
+}
+
+private fun whenText(ts: Long): String {
+    val day = SimpleDateFormat("yyyyMMdd", Locale.US)
+    val now = Date()
+    return if (day.format(Date(ts)) == day.format(now)) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
+    else SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ts))
+}

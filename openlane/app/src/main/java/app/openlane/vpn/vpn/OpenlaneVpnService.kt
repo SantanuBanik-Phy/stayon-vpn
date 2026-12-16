@@ -71,6 +71,10 @@ class OpenlaneVpnService : VpnService() {
     private val nm by lazy { getSystemService(NotificationManager::class.java) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Build.VERSION.SDK_INT >= 29) runCatching {
+            VpnController.alwaysOn.value = isAlwaysOn
+            VpnController.lockdown.value = isLockdownEnabled
+        }
         when (intent?.action) {
             VpnController.ACTION_DISCONNECT -> {
                 stopVpn("Disconnected")

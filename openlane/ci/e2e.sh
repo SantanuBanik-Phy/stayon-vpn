@@ -100,7 +100,8 @@ grep -q "^HTTP/1" "$OUT/baseline-no-vpn-name.txt" && echo "baseline_web=1" > "$O
 # Start in dark mode (the app follows the phone until someone picks Light or Dark).
 adb shell cmd uimode night yes 2>/dev/null || true
 adb shell am start -W -n $PKG/.MainActivity
-sleep 12
+sleep 0.5; shot 00a-intro; sleep 0.5; shot 00b-intro
+sleep 11
 tap_text "__close_system_dialogs__" >/dev/null   # only closes an emulator "isn't responding" dialog, if any
 shot 01-home-idle
 tap_text "Locations"; sleep 6; shot 02-locations
@@ -122,11 +123,14 @@ adb shell dumpsys connectivity | grep -i -m5 "VPN" > "$OUT/connectivity.txt" || 
 
 tap_text "Tools"; sleep 2
 tap_text "Start test"; sleep 32; shot 06-speedtest
+adb shell input swipe 540 1700 540 500 600; sleep 2; shot 06b-tools-protection
+adb shell input swipe 540 500 540 1700 600; sleep 1
 tap_text "VPN"; sleep 2
 
 # Kill-switch style failover: ask for the next server and make sure it reconnects.
 { echo "# before next"; adb logcat -d -s Openlane:I; } > "$OUT/log-before-next.txt"
 adb shell input swipe 540 1900 540 700 400; sleep 2
+shot 05b-home-route-map
 tap_text "Next server"
 next_ok=0
 for i in $(seq 1 60); do
@@ -328,6 +332,9 @@ if [ -n "${PROXY_PORT:-}" ]; then
   tap_text "Back"; sleep 1
 fi
 
+adb shell am start -n $PKG/.MainActivity --es open tools >/dev/null; sleep 3
+tap_text "Tools"; sleep 2
+for k in 1 2 3; do adb shell input swipe 540 1700 540 500 600; sleep 1; done; shot 37-tools-history
 { echo "# Openlane log"; adb logcat -d -s Openlane:V; } > "$OUT/openlane-log.txt"
 adb logcat -d -s OpenlaneEngine:V > "$OUT/engine-log.txt"
 adb logcat -d '*:E' | tail -n 300 > "$OUT/errors.txt"

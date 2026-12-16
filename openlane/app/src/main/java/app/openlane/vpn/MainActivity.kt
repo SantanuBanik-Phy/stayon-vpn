@@ -8,6 +8,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
@@ -103,7 +106,11 @@ class MainActivity : ComponentActivity() {
                     )
                     onDispose { }
                 }
-                AppRoot(onConnect = ::requestConnect, onProxy = ::requestProxy)
+                var intro by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!app.openlane.vpn.ui.IntroState.shown) }
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    AppRoot(onConnect = ::requestConnect, onProxy = ::requestProxy)
+                    if (intro) app.openlane.vpn.ui.IntroOverlay { app.openlane.vpn.ui.IntroState.shown = true; intro = false }
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= 33 &&

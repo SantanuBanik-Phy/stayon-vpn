@@ -169,6 +169,9 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Un
         }
 
         // ---- IP check ----
+        SectionTitle("Protection check")
+        ProtectionCheckCard()
+
         SectionTitle("What websites see")
         AppCard {
             Column(Modifier.padding(16.dp)) {
@@ -216,6 +219,9 @@ fun ToolsScreen(openLog: () -> Unit, openProxy: () -> Unit, openProton: () -> Un
         // ---- Connection details ----
         SectionTitle("Data used")
         UsageCard()
+
+        SectionTitle("Recent connections")
+        HistoryCard()
 
         SectionTitle("Connection")
         AppCard {

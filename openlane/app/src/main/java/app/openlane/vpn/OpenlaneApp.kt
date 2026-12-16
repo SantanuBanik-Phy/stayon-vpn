@@ -22,6 +22,7 @@ class OpenlaneApp : Application() {
         app.openlane.vpn.data.ProtonAccount.init(this)
         app.openlane.vpn.data.ProtonServers.init(this)
         app.openlane.vpn.data.Geo.init(this)
+        app.openlane.vpn.data.History.init(this)
         createChannels()
         // Keep home-screen widgets in step with the connection.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
@@ -29,6 +30,10 @@ class OpenlaneApp : Application() {
                 .map { Triple(it.phase, it.mode, it.server?.id) }
                 .distinctUntilChanged()
                 .collect { runCatching { app.openlane.vpn.system.OpenlaneWidget.refresh(this@OpenlaneApp, app.openlane.vpn.vpn.VpnController.status.value) } }
+        }
+        // Connection history: every status change (bytes included, so a session's data is known when it ends).
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
+            app.openlane.vpn.vpn.VpnController.status.collect { runCatching { app.openlane.vpn.data.History.onStatus(it) } }
         }
     }
 
