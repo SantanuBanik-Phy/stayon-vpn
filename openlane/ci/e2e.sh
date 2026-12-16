@@ -367,10 +367,11 @@ if [ -n "${WG_CONF:-}" ] && [ -f "$WG_CONF" ]; then
   sleep 3; shot 51-wg-import-dialog
   tap_text "Import"; sleep 3
   adb shell rm -f /data/local/tmp/wg.conf
-  tap_scroll "Openlane CI" >/dev/null; sleep 0
+  tap_scroll "WireGuard engine"; sleep 1
   shot 52-wg-imported
   wg_before=$(adb logcat -d -s Openlane:I | grep -c "WireGuard handshake done")
-  tap_text "Connect Openlane CI"
+  # Tapping the profile connects to it (and goes to Home).
+  tap_scroll "Openlane CI"
   wg_ok=0
   for i in $(seq 1 30); do
     [ "$(adb logcat -d -s Openlane:I | grep -c "WireGuard handshake done")" -gt "$wg_before" ] && { wg_ok=1; break; }
