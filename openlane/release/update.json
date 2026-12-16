@@ -1,8 +1,8 @@
 {
-  "versionCode": 131,
-  "versionName": "1.8.31",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.8.31.apk",
-  "sha256": "7c9eff121f8b8cf8c96af335e5d4fd876613a520cf09d0f7d7f2a74e71e663b2",
-  "size": 10112404,
-  "notes": "Openlane 1.8: a brand-new gem logo; the Protected button now beats like a heart instead of the spinning comet; Light, Dark or Auto mode with every colour theme (tap the sun or moon on Home); Proton paid plans unlock all 149 Proton countries (India, UK, Bangladesh and more), detected by itself the first time you connect; searchable Proton country list; fresher section headers, icons and tab bar."
+  "versionCode": 132,
+  "versionName": "1.9.32",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-1.9.32.apk",
+  "sha256": "90874fbfc623c32c22ea83215c21f38405452368075b92150f28dd9e483644d1",
+  "size": 10115812,
+  "notes": "Openlane 1.9: a glossier, shining gem logo; while protected the button shines with a gliding band of light (no more pulsing); when not connected the button stays bright in your theme colours instead of dim red; smaller theme picker with a slim Light / Dark / Auto switch and round colour swatches; slimmer language buttons."
 }
