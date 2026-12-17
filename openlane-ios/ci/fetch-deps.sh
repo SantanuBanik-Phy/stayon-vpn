@@ -18,6 +18,9 @@ test "$(git -C Vendor/wireguard-apple rev-parse HEAD)" = "$WG_COMMIT"
 sed -i '' -e '1s/swift-tools-version:5.3/swift-tools-version:5.5/' Vendor/wireguard-apple/Package.swift 2>/dev/null || \
   sed -i -e '1s/swift-tools-version:5.3/swift-tools-version:5.5/' Vendor/wireguard-apple/Package.swift
 head -1 Vendor/wireguard-apple/Package.swift
+# Xcode 16+ needs the header that defines u_int32_t/u_char included explicitly.
+H=Vendor/wireguard-apple/Sources/WireGuardKitC/WireGuardKitC.h
+grep -q '<sys/types.h>' "$H" || { printf '#include <sys/types.h>\n' | cat - "$H" > "$H.new" && mv "$H.new" "$H"; }
 
 if [ ! -d Vendor/tunnelkit ]; then
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$TK_TAG" https://github.com/passepartoutvpn/tunnelkit Vendor/tunnelkit
