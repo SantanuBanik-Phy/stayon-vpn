@@ -48,9 +48,9 @@ jobs:
       - name: Fetch VPN engines (WireGuardKit, TunnelKit)
         run: bash ci/fetch-deps.sh
 
-      - name: Cache wireguard-go
+      - name: Restore wireguard-go
         id: wgcache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: openlane-ios/Vendor/wg-go
           key: wg-go-1.0.16-27-go${{ env.GO_VERSION }}-${{ hashFiles('openlane-ios/ci/build-wg-go.sh') }}-v1
@@ -58,6 +58,13 @@ jobs:
       - name: Build wireguard-go for iPhone and simulator
         if: steps.wgcache.outputs.cache-hit != 'true'
         run: bash ci/build-wg-go.sh
+
+      - name: Save wireguard-go
+        if: steps.wgcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: openlane-ios/Vendor/wg-go
+          key: ${{ steps.wgcache.outputs.cache-primary-key }}
 
       - name: Proton server list (public data, no logins)
         run: |
@@ -71,8 +78,9 @@ jobs:
           xcodegen generate
           echo "xcodegen $(xcodegen --version)" >> build/out/ios-build-info.txt
 
-      - name: Cache Swift packages
-        uses: actions/cache@v4
+      - name: Restore Swift packages
+        id: spmcache
+        uses: actions/cache/restore@v4
         with:
           path: openlane-ios/build/spm
           key: spm-${{ hashFiles('openlane-ios/ci/TunnelKit-Package.swift', 'openlane-ios/ci/fetch-deps.sh') }}-v1
@@ -82,6 +90,13 @@ jobs:
           set -o pipefail
           xcodebuild -resolvePackageDependencies -project Openlane.xcodeproj -scheme Openlane \
             -clonedSourcePackagesDirPath build/spm 2>&1 | tail -30
+
+      - name: Save Swift packages
+        if: steps.spmcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: openlane-ios/build/spm
+          key: ${{ steps.spmcache.outputs.cache-primary-key }}
 
       - name: Pick a simulator
         id: sim
