@@ -1,6 +1,7 @@
 package app.openlane.vpn.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,6 +91,8 @@ fun ThemeGallery(modifier: Modifier = Modifier, columns: Int = 5) {
     val dark = LocalPalette.current.dark
     val appearance by Settings.appearance.collectAsState()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The signature look: green and white, with drifting silk light.
+        JadeButton(current == ThemeStyle.JADE) { Settings.setStyle(ThemeStyle.JADE); Settings.setAppearance(Appearance.LIGHT) }
         // One-tap plain looks: pure white or plain dark, no colour glow.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlainButton(Modifier.weight(1f), "Plain white", Color.White, Color(0xFF12152B),
@@ -188,5 +191,43 @@ private fun PlainButton(modifier: Modifier, label: String, bg: Color, fg: Color,
             Spacer(Modifier.width(6.dp))
         }
         Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
+    }
+}
+
+/** Big featured button for the Jade theme: a white-to-mint card with light gliding across it. */
+@Composable
+private fun JadeButton(selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "jadeBtn")
+    val x by inf.animateFloat(-0.4f, 1.4f, androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "sheen")
+    Box(
+        Modifier.fillMaxWidth().height(56.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFD7FBEA), Color(0xFF6EE7B7), Color(0xFF10B981))))
+            .border(if (selected) 2.5.dp else 1.dp, if (selected) Color(0xFF047857) else Color(0x5534D399), shape)
+            .clickable(onClick = onClick),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width * x
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent),
+                Offset(cx - size.height * 1.5f, 0f), Offset(cx + size.height * 1.5f, size.height)))
+            for (k in 0 until 7) {
+                val px = size.width * (0.08f + k * 0.13f)
+                val py = size.height * (0.25f + 0.5f * ((k * 0.37f) % 1f))
+                drawCircle(Color.White.copy(alpha = 0.7f), 1.6.dp.toPx(), Offset(px, py))
+            }
+        }
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(30.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF047857)))),
+                contentAlignment = Alignment.Center) {
+                if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Jade", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color(0xFF064E3B))
+                Text("Green and white, with drifting silk light", style = MaterialTheme.typography.labelSmall, color = Color(0xFF065F46))
+            }
+            if (!selected) Text("Try it", style = MaterialTheme.typography.labelLarge, color = Color.White)
+        }
     }
 }

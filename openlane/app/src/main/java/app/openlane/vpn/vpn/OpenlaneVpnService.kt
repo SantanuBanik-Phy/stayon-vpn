@@ -281,10 +281,13 @@ class OpenlaneVpnService : VpnService() {
         val check = ProxyCheck.test(this, cfg)
         if (userStopped) return
         if (!check.ok) {
+            app.openlane.vpn.data.ProxyStore.record(cfg, false, 0, null, null)
             fail("Your proxy didn't work: ${check.message}")
             return
         }
         VpnController.log("Proxy works, exit ${check.ip} (${check.country ?: "?"}), ${check.ms} ms")
+        app.openlane.vpn.data.ProxyStore.remember(cfg)
+        app.openlane.vpn.data.ProxyStore.record(cfg, true, check.ms, check.ip, check.country)
         VpnController.update { it.copy(detail = "Starting…") }
         val run = ProxyRun(cfg)
         proxyRun = run
@@ -301,16 +304,43 @@ class OpenlaneVpnService : VpnService() {
                 exit = check.ip?.let { ip ->
                     ExitInfo(ip, check.country ?: "", check.country?.let { c -> app.openlane.vpn.data.Countries.name(c) } ?: "", "", "", null)
                 },
-                localIp = TUN4,
+                localIp = TUN4, latencyMs = check.ms,
             )
         }
+        VpnController.pushLatency(check.ms)
         VpnController.log("Proxy mode on: every app goes through ${cfg.label}")
         notifyStatus(force = true)
-        // Traffic counters, and a watch on the engine.
+        // Traffic counters, a watch on the engine, and a live latency check on the proxy every 10 s.
         var lastTx = -1L
         var lastRx = -1L
+        var tick = 0
+        var misses = 0
+        var warned = false
         while (!userStopped && proxyRun === run) {
             delay(1000)
+            if (++tick % 10 == 0) {
+                val ms = withContext(Dispatchers.IO) { proxyPing(cfg) }
+                if (userStopped || proxyRun !== run) return
+                VpnController.pushLatency(ms ?: -1)
+                VpnController.update { it.copy(latencyMs = ms ?: -1) }
+                if (ms != null) { misses = 0; warned = false } else misses++
+                if (misses >= 3) {
+                    val next = app.openlane.vpn.data.ProxyStore.next(cfg)?.takeIf { Settings.proxyFailover.value }
+                    if (next != null) {
+                        VpnController.log("Proxy ${cfg.host}:${cfg.port} stopped answering, switching to ${next.cfg.label}")
+                        app.openlane.vpn.data.ProxyStore.record(cfg, false, 0, null, null)
+                        Settings.setProxy(next.cfg)
+                        startProxy()
+                        VpnController.update { it.copy(switchedFrom = cfg.label) }
+                        return
+                    }
+                    if (!warned) {
+                        warned = true
+                        VpnController.log("Proxy ${cfg.host}:${cfg.port} isn't answering")
+                        if (Settings.dropAlert.value) alert("Your proxy isn't answering", "Apps may not load. Tap to open Openlane.")
+                    }
+                }
+            }
             if (!run.running()) {
                 if (!userStopped && proxyRun === run) fail("The proxy tunnel stopped. Tap to start it again.")
                 return
@@ -328,6 +358,18 @@ class OpenlaneVpnService : VpnService() {
             }
             lastTx = tx; lastRx = rx
         }
+    }
+
+    /** Time to open a TCP connection to the proxy, on the real network (null when it doesn't answer). */
+    private fun proxyPing(cfg: ProxyConfig): Long? = try {
+        java.net.Socket().use { sock ->
+            runCatching { Net.underlying(this)?.bindSocket(sock) }
+            val t0 = System.nanoTime()
+            sock.connect(java.net.InetSocketAddress(cfg.host, cfg.port), 4000)
+            ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
+        }
+    } catch (e: Exception) {
+        null
     }
 
     private inner class ProxyRun(val cfg: ProxyConfig) {

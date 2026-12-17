@@ -22,7 +22,7 @@ enum class Appearance(val label: String) { SYSTEM("Auto"), DARK("Dark"), LIGHT("
 
 /** Colour theme of the app. Each one has a dark and a light version (see [Appearance]). SYSTEM is old and means Aurora. */
 enum class ThemeStyle(val label: String) {
-    SYSTEM("Auto"), AURORA("Aurora"), PLAIN("Plain"), MIDNIGHT("Midnight"), OCEAN("Ocean"), SUNSET("Sunset"),
+    SYSTEM("Auto"), AURORA("Aurora"), JADE("Jade"), PLAIN("Plain"), MIDNIGHT("Midnight"), OCEAN("Ocean"), SUNSET("Sunset"),
     EMERALD("Emerald"), ROYAL("Gold"), NEON("Neon"), FROST("Frost"), BLOSSOM("Blossom"),
 }
 
@@ -122,6 +122,8 @@ object Settings {
     private val _provider = flow(VpnProvider.FREE); val provider: StateFlow<VpnProvider> = _provider.asStateFlow()
     /** Also send VPN connections through the saved proxy (for networks that block VPNs). */
     private val _vpnViaProxy = flow(false); val vpnViaProxy: StateFlow<Boolean> = _vpnViaProxy.asStateFlow()
+    /** Proxy-only mode: switch to the next saved proxy when this one stops answering. */
+    private val _proxyFailover = flow(true); val proxyFailover: StateFlow<Boolean> = _proxyFailover.asStateFlow()
     /** Connections pinned to the top of Home's Recent row (Target.encode() strings). */
     private val _pinned = flow<List<String>>(emptyList()); val pinned: StateFlow<List<String>> = _pinned.asStateFlow()
     /** Rotating IP: move to a fresh server every N minutes while connected (0 = off). */
@@ -173,6 +175,7 @@ object Settings {
         _provider.value = enumOr(prefs.getString("vpn_provider", null), VpnProvider.FREE)
         // From 1.4 the proxy is its own mode on Home; sending the VPN through it is an extra option (off by default).
         _vpnViaProxy.value = prefs.getBoolean("vpn_via_proxy", false)
+        _proxyFailover.value = prefs.getBoolean("proxy_failover", true)
         _dynamicColor.value = prefs.getBoolean("dynamic_color", false)
         _lastTarget.value = prefs.getString("last_target", null)
         _onboarded.value = prefs.getBoolean("onboarded", false)
@@ -227,6 +230,7 @@ object Settings {
     }
     fun setHomeMode(v: HomeMode) { _homeMode.value = v; prefs.edit().putString("home_mode", v.name).apply() }
     fun setProvider(v: VpnProvider) { _provider.value = v; prefs.edit().putString("vpn_provider", v.name).apply() }
+    fun setProxyFailover(v: Boolean) { _proxyFailover.value = v; prefs.edit().putBoolean("proxy_failover", v).apply() }
     fun setVpnViaProxy(v: Boolean) { _vpnViaProxy.value = v; prefs.edit().putBoolean("vpn_via_proxy", v).apply() }
 
     /** The proxy the VPN connection goes through, if the person asked for that. */

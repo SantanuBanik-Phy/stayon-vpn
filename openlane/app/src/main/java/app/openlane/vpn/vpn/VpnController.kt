@@ -49,6 +49,10 @@ data class VpnStatus(
     val mode: Mode = Mode.VPN,
     /** In proxy mode: "HTTP host:port" of the proxy in use. */
     val proxyLabel: String = "",
+    /** In proxy mode: round trip to the proxy in ms, measured every few seconds (-1 = not answering, 0 = not yet). */
+    val latencyMs: Long = 0,
+    /** In proxy mode: the proxy was switched to a saved one because the previous stopped answering. */
+    val switchedFrom: String = "",
 ) {
     val isActive: Boolean get() = phase == Phase.CONNECTING || phase == Phase.CONNECTED || phase == Phase.RECONNECTING || phase == Phase.PAUSED
 }
@@ -82,7 +86,12 @@ object VpnController {
     internal fun update(f: (VpnStatus) -> VpnStatus) = _status.update(f)
 
     internal fun pushRate(inRate: Long, outRate: Long) = _history.update { (it + (inRate to outRate)).takeLast(60) }
-    internal fun clearHistory() { _history.value = emptyList() }
+    internal fun clearHistory() { _history.value = emptyList(); _latency.value = emptyList() }
+
+    /** Proxy round-trip samples (ms, -1 when it didn't answer), newest last, for the latency graph. */
+    private val _latency = MutableStateFlow<List<Long>>(emptyList())
+    val latency: StateFlow<List<Long>> = _latency.asStateFlow()
+    internal fun pushLatency(ms: Long) = _latency.update { (it + ms).takeLast(40) }
 
     // ---- commands ----
 

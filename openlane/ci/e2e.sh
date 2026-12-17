@@ -407,6 +407,20 @@ tap_text "Tools"; sleep 3; shot 38c-plain-white-tools
 tap_text "Settings"; sleep 2
 tap_scroll "Plain dark"; sleep 3
 tap_text "VPN"; sleep 3; shot 39-plain-dark-home
+# ---- 3.3: the Jade theme (green and white) and the new proxy-only Home ----
+tap_text "Settings"; sleep 2
+tap_scroll "Jade"; sleep 3; shot 41-jade-settings
+tap_text "VPN"; sleep 2
+tap_text "Free servers"; sleep 3; shot 41b-jade-home
+tap_text "Proxy only"; sleep 3; shot 41c-jade-proxy-home
+adb shell input swipe 540 1700 540 700 900; sleep 2; shot 41d-jade-proxy-home-more
+adb shell input swipe 540 700 540 1800 400; sleep 1
+tap_text "Free servers"; sleep 2
+tap_text "Locations"; sleep 3; shot 41e-jade-locations
+tap_text "Tools"; sleep 3; shot 41f-jade-tools
+tap_text "Settings"; sleep 2
+tap_scroll "Dark"; sleep 2
+tap_text "VPN"; sleep 3; shot 41g-jade-dark-home
 tap_text "Settings"; sleep 2
 tap_scroll "Aurora"; sleep 2
 # ---- The opening animation, slowed down to 10 s so it can be photographed ----

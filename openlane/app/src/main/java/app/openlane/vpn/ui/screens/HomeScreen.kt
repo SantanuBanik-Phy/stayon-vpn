@@ -158,7 +158,7 @@ fun HomeScreen(
             Column {
                 when (m) {
                     HomeMode.VPN -> VpnHome(st, onConnect, openServers, openProton, openApps, openTools, openMap)
-                    HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy)
+                    HomeMode.PROXY -> ProxyHome(st, onProxy, openProxy, openApps)
                 }
             }
         }
@@ -269,7 +269,7 @@ private fun VpnHome(st: VpnStatus, onConnect: (Target) -> Unit, openServers: () 
 }
 
 @Composable
-private fun ProxyHome(st: VpnStatus, onProxy: () -> Unit, openProxy: () -> Unit) {
+private fun ProxyHome(st: VpnStatus, onProxy: () -> Unit, openProxy: () -> Unit, openApps: () -> Unit) {
     val cfg by Settings.proxy.collectAsState()
     val ctx = LocalContext.current
     val pst = if (st.mode == Mode.PROXY) st else VpnStatus(mode = Mode.PROXY)
@@ -290,9 +290,8 @@ private fun ProxyHome(st: VpnStatus, onProxy: () -> Unit, openProxy: () -> Unit)
         FailedCard(pst.error ?: "", onRetry = onProxy, alt = "Edit proxy", onAlt = openProxy)
         Spacer(Modifier.height(12.dp))
     }
-    ProxyCard(cfg, openProxy)
+    Box(Modifier.reveal(3)) { ProxyRouteCard(cfg, pst, openProxy) }
     Spacer(Modifier.height(12.dp))
-    ConnectedDetails(pst, Mode.PROXY)
     AnimatedVisibility(pst.isActive, enter = EnterSoft, exit = ExitSoft) {
         Column {
             if (pst.phase == Phase.PAUSED) CardAction(Modifier.fillMaxWidth(), Icons.Rounded.PlayArrow, "Resume") { VpnController.resume(ctx) }
@@ -300,6 +299,11 @@ private fun ProxyHome(st: VpnStatus, onProxy: () -> Unit, openProxy: () -> Unit)
             Spacer(Modifier.height(12.dp))
         }
     }
+    ConnectedDetails(pst, Mode.PROXY)
+    Box(Modifier.reveal(4)) { Column { SavedProxiesRow(cfg, pst.isActive, openProxy) } }
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.reveal(5)) { Column { ProxyOptionsCard(openApps) } }
+    Spacer(Modifier.height(12.dp))
     ProxyNote()
 }
 

@@ -63,6 +63,9 @@ private fun pal(style: ThemeStyle, dark: Boolean, base: List<Long>, glow: List<L
 val DarkPalettes: Map<ThemeStyle, Palette> = listOf(
     pal(ThemeStyle.AURORA, true, listOf(0xFF050817, 0xFF0A0F2C, 0xFF120B2E),
         listOf(0xFF8B5CF6, 0xFF4C7DFF, 0xFFFF4FA3, 0xFF8B5CF6), listOf(0xFF3DF5C8, 0xFF4C7DFF, 0xFF8B5CF6)),
+    // Jade: deep forest green with mint and soft white light (silk waves drift across it).
+    pal(ThemeStyle.JADE, true, listOf(0xFF021510, 0xFF04241A, 0xFF063322),
+        listOf(0xFF10B981, 0xFF6EE7B7, 0xFFE6FFF5, 0xFF34D399), listOf(0xFF3DFFB0, 0xFF10D9A0, 0xFFC8FFE6), 0.5f),
     // Plain: one flat colour, no glow. Calm and clean (dark grey-black).
     pal(ThemeStyle.PLAIN, true, listOf(0xFF0F1014, 0xFF0F1014, 0xFF0F1014),
         listOf(0xFF0F1014, 0xFF0F1014, 0xFF0F1014, 0xFF0F1014), listOf(0xFF2FD9B9, 0xFF4C7DFF, 0xFF8B5CF6), 0f),
@@ -88,6 +91,9 @@ val DarkPalettes: Map<ThemeStyle, Palette> = listOf(
 val LightPalettes: Map<ThemeStyle, Palette> = listOf(
     pal(ThemeStyle.AURORA, false, listOf(0xFFEFF3FF, 0xFFF4F0FF, 0xFFEAF7FF),
         listOf(0xFF8B5CF6, 0xFF4C7DFF, 0xFFFF4FA3, 0xFF8B5CF6), listOf(0xFF00866E, 0xFF3557D6, 0xFF7C3AED)),
+    // Jade: white with fresh mint light and emerald accents (silk waves drift across it).
+    pal(ThemeStyle.JADE, false, listOf(0xFFFFFFFF, 0xFFF1FFF8, 0xFFE3FBEF),
+        listOf(0xFF6EE7B7, 0xFFA7F3D0, 0xFFFFFFFF, 0xFF34D399), listOf(0xFF059669, 0xFF10B981, 0xFF0F766E), 0.45f),
     // Plain: pure white, no glow.
     pal(ThemeStyle.PLAIN, false, listOf(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
         listOf(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF), listOf(0xFF0FB5A0, 0xFF3366FF, 0xFF7C4DFF), 0f),

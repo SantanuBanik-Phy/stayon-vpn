@@ -84,13 +84,16 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp), strong: Boolean = f
     } else {
         Brush.verticalGradient(listOf(Color.White.copy(alpha = if (strong) 0.92f else 0.78f), Color.White.copy(alpha = if (strong) 0.75f else 0.56f)))
     }
-    val edge = if (dark) {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f)))
-    } else {
-        Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = 0.55f), Color(0xFFDDE3FF)))
+    val jade = LocalPalette.current.style == app.openlane.vpn.data.ThemeStyle.JADE
+    val edge = when {
+        dark && jade -> Brush.linearGradient(listOf(Color(0x80B8FFE0), Color.White.copy(alpha = 0.05f), Color(0x4D3DFFB0)))
+        dark -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f)))
+        jade -> Brush.linearGradient(listOf(Color.White, Color(0xFFC9F7E3), Color.White, Color(0xFFA7F3D0)))
+        else -> Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = 0.55f), Color(0xFFDDE3FF)))
     }
+    val shade = if (jade) Color(0x2610B981) else Color(0x223557D6)
     return this
-        .shadow(if (dark) 0.dp else 10.dp, shape, ambientColor = Color(0x223557D6), spotColor = Color(0x223557D6))
+        .shadow(if (dark) 0.dp else 10.dp, shape, ambientColor = shade, spotColor = shade)
         .clip(shape)
         .then(if (opacity > 0.01f) Modifier.background(solid.copy(alpha = (opacity * 0.95f).coerceIn(0f, 0.95f))) else Modifier)
         .background(fill)
@@ -127,6 +130,10 @@ fun AuroraBackground(phase: Phase, modifier: Modifier = Modifier) {
         breatheState = remember { mutableFloatStateOf(1f) }
     }
     val a = p.glowAlpha
+    val jade = p.style == app.openlane.vpn.data.ThemeStyle.JADE
+    val sparkState: State<Float> = if (motion && jade) {
+        rememberInfiniteTransition(label = "jade").animateFloat(0f, 1f, infiniteRepeatable(tween(36_000, easing = LinearEasing)), label = "spark")
+    } else remember { mutableFloatStateOf(0.3f) }
 
     Canvas(modifier.fillMaxSize()) {
         val t = tState.value
@@ -142,6 +149,7 @@ fun AuroraBackground(phase: Phase, modifier: Modifier = Modifier) {
         blob(g1, w * (0.05f + 0.12f * sin(t)), h * (0.55f + 0.08f * cos(t)), w * 0.75f, a * 0.8f)
         blob(g2, w * (0.95f - 0.1f * cos(t)), h * (0.68f + 0.06f * sin(t)), w * 0.6f, a * 0.55f)
         blob(g3, w * (0.7f + 0.1f * sin(t * 1.5f)), h * (0.95f - 0.05f * cos(t)), w * 0.8f, a * 0.7f)
+        if (jade) drawJadeSilk(t, sparkState.value, p.dark)
     }
 }
 
@@ -175,5 +183,52 @@ fun GlassNavBar(items: List<NavItem>, selected: String, onSelect: (String) -> Un
                 }
             }
         }
+    }
+}
+
+/**
+ * Jade's signature effect: ribbons of white and mint light that drift slowly across the screen like silk,
+ * with a few tiny sparkles floating up. Gentle enough to sit behind text.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawJadeSilk(t: Float, spark: Float, dark: Boolean) {
+    val w = size.width
+    val h = size.height
+    val white = Color.White
+    val mint = Color(0xFF6EE7B7)
+    val ribbons = listOf(
+        // centre (0..1 of height), thickness, wave height, speed, colour, alpha
+        floatArrayOf(0.30f, 0.07f, 0.045f, 1f), floatArrayOf(0.48f, 0.05f, 0.06f, -0.7f), floatArrayOf(0.74f, 0.09f, 0.04f, 0.5f),
+    )
+    ribbons.forEachIndexed { i, r ->
+        val cy = h * r[0]
+        val thick = h * r[1]
+        val amp = h * r[2]
+        val ph = t * r[3] + i * 1.7f
+        val top = androidx.compose.ui.graphics.Path()
+        val steps = 28
+        for (k in 0..steps) {
+            val x = w * k / steps
+            val y = cy + amp * sin(x / w * 2.4f * Math.PI.toFloat() + ph) - thick / 2 * (0.6f + 0.4f * cos(x / w * 3f + ph))
+            if (k == 0) top.moveTo(x, y) else top.lineTo(x, y)
+        }
+        for (k in steps downTo 0) {
+            val x = w * k / steps
+            val y = cy + amp * sin(x / w * 2.4f * Math.PI.toFloat() + ph + 0.35f) + thick / 2 * (0.6f + 0.4f * sin(x / w * 2.2f + ph))
+            top.lineTo(x, y)
+        }
+        top.close()
+        val c = if (i % 2 == 0) white else mint
+        val alpha = if (dark) 0.07f + 0.03f * i else 0.42f - 0.08f * i
+        drawPath(top, Brush.horizontalGradient(listOf(Color.Transparent, c.copy(alpha = alpha), c.copy(alpha = alpha * 0.6f), Color.Transparent)))
+    }
+    // Sparkles: fixed columns, rising slowly and twinkling.
+    for (k in 0 until 16) {
+        val seed = (k * 0.618034f) % 1f
+        val x = w * ((seed * 7.31f) % 1f)
+        val y = h * (1.05f - ((spark + seed) % 1f) * 1.1f)
+        val tw = 0.5f + 0.5f * sin(spark * 40f + k * 2.1f)
+        val r = (1.2f + 1.8f * seed) * density
+        val col = if (dark) Color(0xFFD7FFEE) else Color(0xFF34D399)
+        drawCircle(col.copy(alpha = (if (dark) 0.55f else 0.45f) * tw), r, Offset(x, y))
     }
 }

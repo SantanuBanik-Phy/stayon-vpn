@@ -256,6 +256,8 @@ fun ProxyScreen(onBack: () -> Unit) {
                             val d = draft()
                             fillFrom(host)
                             Settings.setProxy(d)
+                            app.openlane.vpn.data.ProxyStore.remember(d)
+                            result?.takeIf { it.ok }?.let { r -> app.openlane.vpn.data.ProxyStore.record(d, true, r.ms, r.ip, r.country) }
                             Toast.makeText(
                                 ctx,
                                 app.openlane.vpn.data.I18n.tr(if (status.isActive) "Proxy saved. It's used from the next connection." else "Proxy saved. Start it from Home → Proxy only"),
