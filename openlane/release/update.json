@@ -1,8 +1,8 @@
 {
-  "versionCode": 145,
-  "versionName": "3.2.45",
-  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.2.45.apk",
-  "sha256": "da809aadfa2db5dc256e77cf1fd09378a46d17f3425b8d27146813ce1a6263e7",
-  "size": 14602629,
-  "notes": "Openlane 3.2: the WireGuard engine. Import the WireGuard file from your Proton account (free or paid: account.protonvpn.com, Downloads, WireGuard configuration) and connect in about a second, usually much faster than OpenVPN. Proton mode on Home uses your WireGuard servers first. Keys stay encrypted on your phone."
+  "versionCode": 146,
+  "versionName": "3.3.46",
+  "apk": "https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/OpenlaneVPN-3.3.46.apk",
+  "sha256": "8f47ff75993b34227b397efe0d53ec3e26c9727125d3c7f48e71a381912a8b93",
+  "size": 7628550,
+  "notes": "Openlane 3.3: a redesigned Proxy only mode, showing your live route (phone, proxy, internet) with latency, exit country and a secure-link check. Save several proxies and switch with one tap, and Openlane moves to the next one if a proxy stops answering. Plus Jade, a new green-and-white theme with drifting silk light."
 }
