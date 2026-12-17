@@ -15,7 +15,7 @@ xcrun simctl install "$UDID" "$APP"
 shot() { # name wait-seconds args...
   local name="$1" wait="$2"; shift 2
   xcrun simctl terminate "$UDID" "$BID" >/dev/null 2>&1 || true
-  xcrun simctl launch "$UDID" "$BID" -OLIntro 0 -onboarded YES -motion YES "$@" >/dev/null
+  xcrun simctl launch "$UDID" "$BID" -OLIntro 0 -onboarded YES -motion YES -AppleLocale en_IN "$@" >/dev/null
   sleep "$wait"
   xcrun simctl io "$UDID" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1 && echo "shot $name"
 }

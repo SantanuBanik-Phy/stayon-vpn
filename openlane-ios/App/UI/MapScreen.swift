@@ -13,6 +13,7 @@ struct MapScreen: View {
     @State private var baseScale: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var baseOffset: CGSize = .zero
+    @State private var focused = false
 
     private var isProton: Bool { settings.service == .proton }
 
@@ -56,13 +57,14 @@ struct MapScreen: View {
                             if let pt = WorldDots.point(p.code) {
                                 Button { go(p.code) } label: {
                                     VStack(spacing: 0) {
-                                        Text(verbatim: Countries.flag(p.code)).font(.system(size: 13 / max(scale, 1) + 3))
-                                        Circle().fill(pal.accent).frame(width: 6, height: 6)
-                                            .shadow(color: pal.accent, radius: 4)
+                                        // Sizes shrink as the map grows, so pins look the same at any zoom.
+                                        Text(verbatim: Countries.flag(p.code)).font(.system(size: 17 / scale))
+                                        Circle().fill(pal.accent).frame(width: 7 / scale, height: 7 / scale)
+                                            .shadow(color: pal.accent, radius: 4 / scale)
                                     }
                                 }
                                 .buttonStyle(.plain)
-                                .position(x: pt.x * w, y: pt.y * h - 6)
+                                .position(x: pt.x * w, y: pt.y * h - 8 / scale)
                             }
                         }
                     }
@@ -74,19 +76,30 @@ struct MapScreen: View {
                     .contentShape(Rectangle())
                     .gesture(
                         MagnificationGesture()
-                            .onChanged { v in scale = min(max(baseScale * v, 1), 5) }
-                            .onEnded { _ in baseScale = scale }
+                            .onChanged { v in scale = min(max(baseScale * v, 1), 6) }
+                            .onEnded { _ in
+                                baseScale = scale
+                                withAnimation(.spring()) { offset = clamp(offset, w: w, h: h, box: geo.size) }
+                                baseOffset = offset
+                            }
                             .simultaneously(with: DragGesture()
                                 .onChanged { v in offset = CGSize(width: baseOffset.width + v.translation.width, height: baseOffset.height + v.translation.height) }
-                                .onEnded { _ in baseOffset = offset })
+                                .onEnded { _ in
+                                    withAnimation(.spring()) { offset = clamp(offset, w: w, h: h, box: geo.size) }
+                                    baseOffset = offset
+                                })
                     )
                     .onTapGesture(count: 2) {
                         withAnimation(.spring()) {
-                            if scale > 1.5 { scale = 1; offset = .zero } else { scale = 2.5 }
+                            if scale > fitScale(h: h, box: geo.size) + 0.3 { focus(w: w, h: h, box: geo.size) } else {
+                                scale = min(scale * 2, 6)
+                                offset = clamp(offset, w: w, h: h, box: geo.size)
+                            }
                             baseScale = scale
                             baseOffset = offset
                         }
                     }
+                    .onAppear { if !focused { focused = true; focus(w: w, h: h, box: geo.size) } }
                 }
                 .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(pal.faint))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -116,6 +129,32 @@ struct MapScreen: View {
                 .padding(.bottom, 20)
             }
         }
+    }
+
+    /// A portrait phone has room to spare: start zoomed in so the map fills the card.
+    private func fitScale(h: CGFloat, box: CGSize) -> CGFloat {
+        max(1, min(box.height / h * 0.8, 2.8))
+    }
+
+    /// Opens on the place that matters: the connected country and home, or just home.
+    private func focus(w: CGFloat, h: CGFloat, box: CGSize) {
+        scale = fitScale(h: h, box: box)
+        baseScale = scale
+        let home = WorldDots.point(Countries.here) ?? CGPoint(x: 0.7, y: 0.4)
+        var p = home
+        if vpn.phase == .connected, let there = WorldDots.point(vpn.current?.countryCode) {
+            p = CGPoint(x: (home.x + there.x) / 2, y: (home.y + there.y) / 2)
+        }
+        let o = CGSize(width: -(p.x - 0.5) * w * scale, height: -(p.y - 0.5) * h * scale)
+        offset = clamp(o, w: w, h: h, box: box)
+        baseOffset = offset
+    }
+
+    /// Keeps the map inside the card (no empty space beside it).
+    private func clamp(_ o: CGSize, w: CGFloat, h: CGFloat, box: CGSize) -> CGSize {
+        let mx = max(0, (w * scale - box.width) / 2)
+        let my = max(0, (h * scale - box.height) / 2)
+        return CGSize(width: min(max(o.width, -mx), mx), height: min(max(o.height, -my), my))
     }
 
     private func go(_ code: String) {
