@@ -37,6 +37,8 @@ jobs:
           ls -d /Applications/Xcode*.app
           xcodebuild -version
           sw_vers
+          # Show every compile error in one run, not just the first target's.
+          defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
           mkdir -p build/out
           { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_RUN_NUMBER"; xcodebuild -version; } > build/out/ios-build-info.txt
 
