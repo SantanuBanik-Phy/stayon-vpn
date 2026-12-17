@@ -14,6 +14,10 @@ if [ ! -d Vendor/wireguard-apple ]; then
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$WG_TAG" https://github.com/WireGuard/wireguard-apple Vendor/wireguard-apple
 fi
 test "$(git -C Vendor/wireguard-apple rev-parse HEAD)" = "$WG_COMMIT"
+# Its manifest says tools 5.3 but uses macOS 12 / iOS 15 (5.5 names); new SwiftPM refuses that.
+sed -i '' -e '1s/swift-tools-version:5.3/swift-tools-version:5.5/' Vendor/wireguard-apple/Package.swift 2>/dev/null || \
+  sed -i -e '1s/swift-tools-version:5.3/swift-tools-version:5.5/' Vendor/wireguard-apple/Package.swift
+head -1 Vendor/wireguard-apple/Package.swift
 
 if [ ! -d Vendor/tunnelkit ]; then
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$TK_TAG" https://github.com/passepartoutvpn/tunnelkit Vendor/tunnelkit
