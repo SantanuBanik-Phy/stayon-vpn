@@ -1,0 +1,246 @@
+[
+[
+"(\\d+) countries · (Free servers|Proton VPN)",
+"$1টি দেশ · {tr:2}"
+],
+[
+"(\\d+) servers? · best (\\d+) ms",
+"$1টি সার্ভার · সেরা $2 ms"
+],
+[
+"(\\d+) servers?",
+"$1টি সার্ভার"
+],
+[
+"Rotating IP every (\\d+) min",
+"প্রতি $1 মিনিটে আইপি বদলায়"
+],
+[
+"Up (\\d+)% on the week before",
+"আগের সপ্তাহের চেয়ে $1% বেশি"
+],
+[
+"Down (\\d+)% on the week before",
+"আগের সপ্তাহের চেয়ে $1% কম"
+],
+[
+"(Streaming|Gaming|Privacy|Near me): (.+)",
+"{tr:1}: $2"
+],
+[
+"(\\d+) quick fixes below",
+"নিচে $1টি দ্রুত সমাধান"
+],
+[
+"(\\d+) sessions · (.+) protected",
+"$1টি সেশন · $2 সুরক্ষিত"
+],
+[
+"(.+) protected · (.+)",
+"$1 সুরক্ষিত · $2"
+],
+[
+"All (\\d+) Proton countries",
+"প্রোটনের সব $1টি দেশ"
+],
+[
+"Search (\\d+) countries",
+"$1টি দেশ খুঁজুন"
+],
+[
+"(\\d+) countries · tap for the fastest",
+"$1টি দেশ · দ্রুততমের জন্য ট্যাপ করুন"
+],
+[
+"(.+) needs Proton Plus",
+"$1-এর জন্য Proton Plus লাগবে"
+],
+[
+"(\\d+) countries · (\\d+) servers · tap for the fastest",
+"$1টি দেশ · $2টি সার্ভার · দ্রুততমটির জন্য চাপুন"
+],
+[
+"Split tunnelling: (\\d+) apps? skips? the VPN",
+"স্প্লিট টানেলিং: $1টি অ্যাপ ভিপিএন বাদ দেয়"
+],
+[
+"Split tunnelling: only (\\d+) apps? uses? the VPN",
+"স্প্লিট টানেলিং: শুধু $1টি অ্যাপ ভিপিএন ব্যবহার করে"
+],
+[
+"(\\d+) apps? skips? the VPN",
+"$1টি অ্যাপ ভিপিএন বাদ দেয়"
+],
+[
+"Only (\\d+) apps? uses? the VPN",
+"শুধু $1টি অ্যাপ ভিপিএন ব্যবহার করে"
+],
+[
+"Protected · (.+)",
+"সুরক্ষিত · $1"
+],
+[
+"(\\d+) split",
+"$1টি আলাদা"
+],
+[
+"(\\d+) apps",
+"$1টি অ্যাপ"
+],
+[
+"Right now: (.+)",
+"এখন: $1"
+],
+[
+"Proton login (.+)",
+"প্রোটন লগইন $1"
+],
+[
+"Apps are seen at  (.+)",
+"অ্যাপগুলো দেখা যাচ্ছে  $1"
+],
+[
+"(.+)  ·  VPN goes through it \\(TCP servers only\\)",
+"$1  ·  ভিপিএন এর মধ্য দিয়ে যায় (শুধু TCP সার্ভার)"
+],
+[
+"(.+)  ·  used by proxy-only mode",
+"$1  ·  শুধু-প্রক্সি মোডে ব্যবহার হয়"
+],
+[
+"Login saved \\((.+)\\), encrypted on this phone",
+"লগইন সেভ করা ($1), এই ফোনে এনক্রিপ্ট করা"
+],
+[
+"Login saved · (.+)",
+"লগইন সেভ করা · $1"
+],
+[
+"Saved · (.+)",
+"সেভ করা · $1"
+],
+[
+"Saved: (.+)",
+"সেভ করা: $1"
+],
+[
+"Login saved · (\\d+) free servers",
+"লগইন সেভ করা · $1টি ফ্রি সার্ভার"
+],
+[
+"OpenVPN username (.+)",
+"OpenVPN ইউজারনেম $1"
+],
+[
+"Your proxy didn't work: (.+)",
+"আপনার প্রক্সি কাজ করেনি: $1"
+],
+[
+"(HTTP|SOCKS5) proxy",
+"$1 প্রক্সি"
+],
+[
+"(\\d+) servers in 10 countries incl\\. Singapore & Japan · your own free login",
+"সিঙ্গাপুর ও জাপানসহ ১০টি দেশে $1টি সার্ভার · আপনার নিজের ফ্রি লগইন"
+],
+[
+"(\\d+) servers?",
+"$1টি সার্ভার"
+],
+[
+"(\\d+) online",
+"$1টি অনলাইন"
+],
+[
+"Fastest in (.+)",
+"দ্রুততম সার্ভার: $1"
+],
+[
+"(\\d+) online · (\\d+) known · sorted by ping from your phone",
+"$1টি অনলাইন · $2টি জানা · আপনার ফোন থেকে পিং অনুযায়ী সাজানো"
+],
+[
+"(.+) is offline for now",
+"$1 এখন অফলাইন"
+],
+[
+"Connecting to (.+)…",
+"$1-এ সংযোগ হচ্ছে…"
+],
+[
+"Testing (\\d+) servers…",
+"$1টি সার্ভার পরীক্ষা করা হচ্ছে…"
+],
+[
+"Connecting to (.+)…  ·  (\\d+)/(\\d+)",
+"$1-এ সংযোগ হচ্ছে…  ·  $2/$3"
+],
+[
+"Version (.+) is available",
+"নতুন সংস্করণ $1 এসেছে"
+],
+[
+"Downloading (.+)… (\\d+)%",
+"$1 ডাউনলোড হচ্ছে… $2%"
+],
+[
+"Version (.+) downloaded, ready to install",
+"সংস্করণ $1 ডাউনলোড হয়েছে, ইনস্টলের জন্য প্রস্তুত"
+],
+[
+"Openlane (\\d.*) is ready",
+"Openlane $1 প্রস্তুত"
+],
+[
+"(\\d+) free servers in (\\d+) countries · updated (.+)",
+"$2টি দেশে $1টি ফ্রি সার্ভার · আপডেট {ago:3}"
+],
+[
+"None of the (\\d+) servers answered\\. Try another country or refresh the list\\.",
+"$1টি সার্ভারের কোনোটি সাড়া দেয়নি। অন্য দেশ বেছে নিন বা তালিকা রিফ্রেশ করুন।"
+],
+[
+"(\\d+) apps? chosen",
+"$1টি অ্যাপ বেছে নেওয়া হয়েছে"
+],
+[
+"On: (.+)",
+"চালু: $1"
+],
+[
+"On · (.+)",
+"চালু · $1"
+],
+[
+"(.+)  ·  TCP servers only",
+"$1  ·  শুধু TCP সার্ভার"
+],
+[
+"Proxy on \\((.+)\\): only TCP servers are used\\.",
+"প্রক্সি চালু ($1): শুধু TCP সার্ভার ব্যবহার হবে।"
+],
+[
+"Your IP  (.+)",
+"আপনার IP  $1"
+],
+[
+"Tunnel address (.+)",
+"টানেল ঠিকানা $1"
+],
+[
+"Exit address (.+)",
+"বের হওয়ার ঠিকানা $1"
+],
+[
+"Matches (.+)",
+"মিলেছে: $1"
+],
+[
+"Server says (.+)",
+"সার্ভার বলছে: $1"
+],
+[
+"(.+) · (.+) users",
+"$1 · $2 জন ব্যবহারকারী"
+]
+]

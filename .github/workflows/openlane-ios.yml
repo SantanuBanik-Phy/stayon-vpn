@@ -1,0 +1,155 @@
+name: Openlane iOS
+
+# Builds Openlane VPN for iPhone on GitHub's Mac runners: runs the unit tests in the iPhone
+# simulator, takes screenshots of every screen, and builds an unsigned iPhone app (.ipa).
+# Installing on a real iPhone needs signing with a paid Apple Developer account (see README).
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'openlane-ios/**'
+      - '.github/workflows/openlane-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: openlane-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DROPBOX_TAG: openlane-v1.0.7
+  GO_VERSION: '1.20.14'
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 100
+    defaults:
+      run:
+        working-directory: openlane-ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          sw_vers
+          mkdir -p build/out
+          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_RUN_NUMBER"; xcodebuild -version; } > build/out/ios-build-info.txt
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Fetch VPN engines (WireGuardKit, TunnelKit)
+        run: bash ci/fetch-deps.sh
+
+      - name: Cache wireguard-go
+        id: wgcache
+        uses: actions/cache@v4
+        with:
+          path: openlane-ios/Vendor/wg-go
+          key: wg-go-1.0.16-27-go${{ env.GO_VERSION }}-${{ hashFiles('openlane-ios/ci/build-wg-go.sh') }}-v1
+
+      - name: Build wireguard-go for iPhone and simulator
+        if: steps.wgcache.outputs.cache-hit != 'true'
+        run: bash ci/build-wg-go.sh
+
+      - name: Proton server list (public data, no logins)
+        run: |
+          python3 ../openlane/tools/proton_servers.py App/Resources/proton.json || \
+            curl -fsSL -o App/Resources/proton.json https://github.com/SantanuBanik-Phy/stayon-vpn/releases/download/openlane-v1.0.8/proton.json
+          python3 -c "import json;d=json.load(open('App/Resources/proton.json'));print(len(d['servers']),'free',len(d.get('paid',[])),'paid')"
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+          echo "xcodegen $(xcodegen --version)" >> build/out/ios-build-info.txt
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: openlane-ios/build/spm
+          key: spm-${{ hashFiles('openlane-ios/ci/TunnelKit-Package.swift', 'openlane-ios/ci/fetch-deps.sh') }}-v1
+
+      - name: Resolve packages
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies -project Openlane.xcodeproj -scheme Openlane \
+            -clonedSourcePackagesDirPath build/spm 2>&1 | tail -30
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          best = None
+          for rt, devs in d.items():
+              if "iOS" not in rt: continue
+              for x in devs:
+                  n = x["name"]
+                  if not n.startswith("iPhone"): continue
+                  rank = (rt, "Pro" in n and "Max" not in n, n)
+                  if best is None or rank > best[0]: best = (rank, x["udid"], n, rt)
+          print(best[1]); print(best[2] + " / " + best[3], file=sys.stderr)
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+
+      - name: Build and test (iPhone simulator)
+        run: |
+          set -o pipefail
+          xcodebuild test -project Openlane.xcodeproj -scheme Openlane \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/dd -clonedSourcePackagesDirPath build/spm \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            > build/out/ios-sim-build.log 2>&1
+        continue-on-error: false
+
+      - name: Show simulator build errors
+        if: failure()
+        run: |
+          grep -E "error:|fatal error|\*\* (BUILD|TEST) FAILED|Test Case .* failed|XCTAssert|Undefined symbol|ld: " build/out/ios-sim-build.log | sort -u | head -150 || true
+          echo ----- tail -----
+          tail -60 build/out/ios-sim-build.log || true
+
+      - name: Screenshots
+        run: |
+          APP=$(find build/dd/Build/Products -maxdepth 2 -name Openlane.app -path "*iphonesimulator*" | head -1)
+          echo "app: $APP"
+          bash ci/screens.sh "${{ steps.sim.outputs.udid }}" "$APP" build/screens
+          cd build/screens && for f in *.png; do cp "$f" "../out/ios-$f"; done
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project Openlane.xcodeproj -scheme Openlane -configuration Release \
+            -sdk iphoneos -destination generic/platform=iOS \
+            -derivedDataPath build/dd-device -clonedSourcePackagesDirPath build/spm \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build/out/ios-device-build.log 2>&1 || {
+              grep -E "error:|Undefined symbol|ld: " build/out/ios-device-build.log | sort -u | head -100
+              tail -40 build/out/ios-device-build.log; exit 1; }
+          APP=build/dd-device/Build/Products/Release-iphoneos/Openlane.app
+          ls "$APP" "$APP/PlugIns"
+          mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../out/Openlane-ios-unsigned.ipa Payload)
+          ls -la build/out/Openlane-ios-unsigned.ipa
+          echo "ipa: $(du -h build/out/Openlane-ios-unsigned.ipa | cut -f1)" >> build/out/ios-build-info.txt
+
+      - name: Upload to the drop box release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/out || exit 0
+          for f in *.log; do [ -s "$f" ] && tail -c 4000000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
+          for f in *; do [ -s "$f" ] || echo "(empty)" > "$f"; done
+          ls -la
+          gh release upload "$DROPBOX_TAG" * --clobber --repo "$GITHUB_REPOSITORY"
