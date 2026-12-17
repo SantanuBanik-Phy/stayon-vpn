@@ -174,12 +174,12 @@ struct ToggleRow: View {
 }
 
 /// A segmented chooser with the app's look.
-struct Segmented<T: Hashable>: View {
+struct Segmented<Option: Hashable>: View {
     @Environment(\.palette) private var pal
-    let options: [T]
-    @Binding var selection: T
-    let label: (T) -> String
-    var icon: ((T) -> String?)?
+    let options: [Option]
+    @Binding var selection: Option
+    let label: (Option) -> String
+    var icon: ((Option) -> String?)?
 
     var body: some View {
         HStack(spacing: 4) {

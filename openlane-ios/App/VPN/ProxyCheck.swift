@@ -46,7 +46,7 @@ enum ProxyCheck {
         let pass = password ?? ""
         if #available(iOS 17.0, *) {
             let ep = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(clamping: p.port)) ?? 8080)
-            var proxy = p.kind == .socks5 ? ProxyConfiguration(socksv5Proxy: ep) : ProxyConfiguration(httpCONNECTProxy: ep)
+            let proxy = p.kind == .socks5 ? ProxyConfiguration(socksv5Proxy: ep) : ProxyConfiguration(httpCONNECTProxy: ep)
             if !user.isEmpty { proxy.applyCredential(username: user, password: pass) }
             cfg.proxyConfigurations = [proxy]
         } else if p.kind == .socks5 {
