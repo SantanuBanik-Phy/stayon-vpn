@@ -41,6 +41,21 @@ final class I18n: ObservableObject {
                 return (re, pair[1])
             }
         }
+        // Phrases that are new on iPhone (bn-ios.json): {"phrases": {...}, "patterns": [[regex, template]]}.
+        if let url = Bundle.main.url(forResource: "bn-ios", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let extra = try? JSONDecoder().decode(IOSPhrases.self, from: data) {
+            phrases.merge(extra.phrases) { shared, _ in shared }
+            patterns += extra.patterns.compactMap { pair in
+                guard pair.count == 2, let re = try? NSRegularExpression(pattern: "^" + pair[0] + "$") else { return nil }
+                return (re, pair[1])
+            }
+        }
+    }
+
+    private struct IOSPhrases: Decodable {
+        var phrases: [String: String]
+        var patterns: [[String]]
     }
 
     var isBangla: Bool {
